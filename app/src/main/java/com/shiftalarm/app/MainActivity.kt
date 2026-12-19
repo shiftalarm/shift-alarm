@@ -202,10 +202,15 @@ class MainActivity : Activity() {
             val patternStore = ShiftScheduleStore(this, pattern)
             val patternScheduler = AlarmScheduler(this, pattern)
             for ((date, code) in patternStore.getAllShifts()) {
+                val assignedPattern = patternAssignments.getPattern(date)
+                if (assignedPattern != pattern) {
+                    // The old pattern remains stored, but must no longer ring on this date.
+                    patternScheduler.cancelShift(date, code)
+                    continue
+                }
+                // Keep a pending snooze for an active schedule during routine rescheduling.
                 patternScheduler.cancelScheduledAlarms(date, code)
-                if (patternAssignments.getPattern(date) == pattern &&
-                    !date.isBefore(today.minusDays(1)) &&
-                    patternScheduler.canScheduleExactAlarms()) {
+                if (!date.isBefore(today.minusDays(1)) && patternScheduler.canScheduleExactAlarms()) {
                     runCatching { patternScheduler.scheduleShift(date, code) }
                 }
             }
