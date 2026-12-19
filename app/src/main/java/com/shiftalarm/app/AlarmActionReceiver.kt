@@ -32,8 +32,12 @@ class AlarmActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_STOP -> {
                 AlarmPreferences(context, pattern).clearActiveAlarm()
-                scheduler.cancelSnooze(shiftCode, date, AlarmScheduler.ALARM_TYPE_START)
-                scheduler.cancelSnooze(shiftCode, date, AlarmScheduler.ALARM_TYPE_END)
+                if (alarmType == AlarmScheduler.ALARM_TYPE_TRANSITION) {
+                    scheduler.cancelSnooze(shiftCode, date, AlarmScheduler.ALARM_TYPE_TRANSITION)
+                } else {
+                    scheduler.cancelSnooze(shiftCode, date, AlarmScheduler.ALARM_TYPE_START)
+                    scheduler.cancelSnooze(shiftCode, date, AlarmScheduler.ALARM_TYPE_END)
+                }
                 context.stopService(Intent(context, AlarmService::class.java))
             }
             ACTION_SNOOZE -> {
