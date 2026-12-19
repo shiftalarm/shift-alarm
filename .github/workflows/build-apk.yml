@@ -5,6 +5,7 @@ on:
     branches:
       - 'fix/v1.2.3-reboot-from-1.2.2'
       - 'feature/pola-a-b-logo-midnight'
+      - 'fix/roadmap-v1.2.3'
     paths:
       - 'app/**'
       - '.github/workflows/build-apk.yml'
