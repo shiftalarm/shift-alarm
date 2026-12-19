@@ -37,7 +37,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
                 context.stopService(Intent(context, AlarmService::class.java))
             }
             ACTION_SNOOZE -> {
-                AlarmPreferences(context).clearActiveAlarm()
+                AlarmPreferences(context, pattern).clearActiveAlarm()
                 scheduler.cancelSnooze(shiftCode, date, alarmType)
                 context.stopService(Intent(context, AlarmService::class.java))
                 try {
