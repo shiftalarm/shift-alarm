@@ -625,7 +625,7 @@ class MainActivity : Activity() {
             "Belum ada jadwal. Pilih tanggal pada kalender lalu simpan shift."
         } else {
             schedules.entries.joinToString("\n") { (date, code) ->
-                val shift = ShiftDefinitions.find(code)
+                val shift = ShiftDefinitions.find(code, activePattern)
                 "${date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", Locale("id", "ID")))}   •   $code   •   ${shift?.startTime ?: ""}"
             }
         }
@@ -676,7 +676,7 @@ class MainActivity : Activity() {
         val code = ShiftDefinitions.all.getOrNull(shiftSpinner.selectedItemPosition)?.code
             ?: store.getShift(selectedDate)
             ?: return
-        val shift = ShiftDefinitions.find(code) ?: return
+        val shift = ShiftDefinitions.find(code, activePattern) ?: return
         val isStart = alarmType == AlarmScheduler.ALARM_TYPE_START
         val defaultTime = if (isStart) shift.startTime else shift.endTime
         val current = if (isStart) {
