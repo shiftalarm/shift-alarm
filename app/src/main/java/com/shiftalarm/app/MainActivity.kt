@@ -34,8 +34,8 @@ class MainActivity : Activity() {
     private lateinit var store: ShiftScheduleStore
     private lateinit var patternAssignments: PatternAssignmentStore
     private var activePattern = ShiftPattern.ONE
+    private var editingPattern: ShiftPattern? = null
     private var patternMonth = YearMonth.now()
-    private var patternDate = LocalDate.now()
     private var summaryMonth = YearMonth.now()
     private var cachedActiveEntries: List<ScheduleEntry>? = null
     private lateinit var scheduler: AlarmScheduler
@@ -186,7 +186,7 @@ class MainActivity : Activity() {
     private data class ScheduleEntry(val date: LocalDate, val code: String, val pattern: ShiftPattern)
 
     private fun refreshPatternContext(date: LocalDate) {
-        activePattern = patternAssignments.getPattern(date)
+        activePattern = editingPattern ?: patternAssignments.getPattern(date)
         store = ShiftScheduleStore(this, activePattern)
         scheduler = AlarmScheduler(this, activePattern)
         alarmPreferences = AlarmPreferences(this, activePattern)
@@ -360,7 +360,7 @@ class MainActivity : Activity() {
         val header = card()
         header.addView(label(tr("RINGKASAN JADWAL", "SCHEDULE SUMMARY"), 12f, accent, true))
         addSpaceTo(header, 8)
-        header.addView(label(tr("Rekap seluruh kode shift dalam satu bulan, termasuk dari Pola 1 dan Pola 2.", "Monthly summary combines shift codes from Pattern 1 and Pattern 2."), 13f, primaryText, true))
+        header.addView(label(tr("Rekap seluruh jadwal dinas dalam satu bulan.", "Monthly summary of all scheduled shifts."), 13f, primaryText, true))
         content.addView(header)
         addSpace(12)
 
@@ -444,7 +444,7 @@ class MainActivity : Activity() {
         addProfileTile(appearanceGrid, if (darkMode) "◐" else "◑",
             if (darkMode) tr("MODE TERANG", "LIGHT MODE") else tr("MODE GELAP", "DARK MODE"), accent) { toggleAppearanceMode() }
         addProfileTile(appearanceGrid, "◈", tr("WARNA TEMA", "THEME COLOR"), accent) { openThemeSettings() }
-        addProfileTile(appearanceGrid, "▧", tr("WALLPAPER BAWAAN", "BUILT-IN WALLPAPER"), secondaryText) { openWallpaperSettings() }
+        addProfileTile(appearanceGrid, "▧", tr("WALLPAPER BAWAAN", "BUILT-IN WALLPAPER"), secondaryText, 8.5f) { openWallpaperSettings() }
         appearance.addView(appearanceGrid)
         content.addView(appearance)
         addSpace(8)
@@ -511,7 +511,8 @@ class MainActivity : Activity() {
         addProfileTile(alarmGrid, "♬", tr("PENGINGAT ABSEN", "ATTENDANCE REMINDER"), Color.rgb(61, 132, 145)) { openAttendanceReminderSettings() }
         val exactAllowed = scheduler.canScheduleExactAlarms()
         val fullScreenAllowed = canUseFullScreenAlarm()
-        val permissionColor = if (exactAllowed && fullScreenAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78)
+        val notificationsAllowed = notificationPermissionReady()
+        val permissionColor = if (exactAllowed && fullScreenAllowed && notificationsAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78)
         addProfileTile(alarmGrid, "◷", tr("IZIN ALARM", "ALARM PERMISSIONS"), permissionColor) { openAlarmPermissions() }
         alarmCard.addView(alarmGrid)
         alarmCard.addView(label(
@@ -521,9 +522,15 @@ class MainActivity : Activity() {
         ))
         addSpaceTo(alarmCard, 3)
         alarmCard.addView(label(
-            tr("● Alarm layar penuh: " + if (fullScreenAllowed) "Diizinkan" else "Belum diizinkan",
-               "● Full-screen alarm: " + if (fullScreenAllowed) "Allowed" else "Not allowed"),
+            tr("● Izin layar penuh: " + if (fullScreenAllowed) "Aktif" else "Belum aktif",
+               "● Full-screen permission: " + if (fullScreenAllowed) "Granted" else "Not granted"),
             10f, if (fullScreenAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78), true
+        ))
+        addSpaceTo(alarmCard, 3)
+        alarmCard.addView(label(
+            tr("● Notifikasi alarm: " + if (notificationsAllowed) "Aktif" else "Tidak aktif",
+               "● Alarm notifications: " + if (notificationsAllowed) "Enabled" else "Disabled"),
+            10f, if (notificationsAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78), true
         ))
         content.addView(alarmCard)
         addSpace(8)
@@ -531,72 +538,48 @@ class MainActivity : Activity() {
         val patternCard = card().apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
         patternCard.addView(label(tr("POLA JADWAL DINAS", "SHIFT SCHEDULE PATTERN"), 11f, accent, true))
         addSpaceTo(patternCard, 7)
-        val patternMonthRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val patternMonthRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         patternMonthRow.addView(actionButton("‹", accent) {
             patternMonth = patternMonth.minusMonths(1)
-            patternDate = patternMonth.atDay(patternDate.dayOfMonth.coerceAtMost(patternMonth.lengthOfMonth()))
             renderDashboard()
         }, LinearLayout.LayoutParams(dp(42), dp(38)))
-        patternMonthRow.addView(label(patternMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale())), 13f, primaryText, true).apply { gravity = Gravity.CENTER },
-            LinearLayout.LayoutParams(0, -2, 1f))
+        patternMonthRow.addView(
+            label(patternMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale())), 13f, primaryText, true)
+                .apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
         patternMonthRow.addView(actionButton("›", accent) {
             patternMonth = patternMonth.plusMonths(1)
-            patternDate = patternMonth.atDay(patternDate.dayOfMonth.coerceAtMost(patternMonth.lengthOfMonth()))
             renderDashboard()
         }, LinearLayout.LayoutParams(dp(42), dp(38)))
         patternCard.addView(patternMonthRow)
-        addSpaceTo(patternCard, 7)
-        patternCard.addView(label(tr("Pola default bulan (untuk tanggal yang belum diatur)", "Monthly default (for dates not individually assigned)"), 10f, secondaryText, true))
-        val defaultPatternSpinner = Spinner(this)
-        defaultPatternSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, ShiftPattern.values().map { it.title }).also {
-            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        defaultPatternSpinner.setSelection(patternAssignments.getMonthDefault(patternMonth).ordinal)
-        patternCard.addView(defaultPatternSpinner, LinearLayout.LayoutParams(-1, dp(42)))
-        addSpaceTo(patternCard, 6)
-        patternCard.addView(actionButton(tr("SIMPAN POLA DEFAULT BULAN", "SAVE MONTH DEFAULT"), Color.rgb(61, 91, 125)) {
-            patternAssignments.setMonthDefault(patternMonth, ShiftPattern.values()[defaultPatternSpinner.selectedItemPosition])
-            invalidateScheduleCache()
-            rescheduleFutureShifts()
-            renderDashboard()
-        })
-        addSpaceTo(patternCard, 10)
-        patternCard.addView(label(tr("ATUR POLA PER TANGGAL", "ASSIGN PATTERN BY DATE"), 10f, accent, true))
-        val dateButton = actionButton(patternDate.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", currentLocale())), Color.rgb(61, 91, 125)) {
-            DatePickerDialog(this, { _, year, monthIndex, day ->
-                patternDate = LocalDate.of(year, monthIndex + 1, day)
-                renderDashboard()
-            }, patternDate.year, patternDate.monthValue - 1, patternDate.dayOfMonth).apply {
-                datePicker.minDate = patternMonth.atDay(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                datePicker.maxDate = patternMonth.atEndOfMonth().atTime(23, 59).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            }.show()
-        }
-        patternCard.addView(dateButton)
-        addSpaceTo(patternCard, 6)
-        val datePatternSpinner = Spinner(this)
-        datePatternSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, ShiftPattern.values().map { it.title }).also {
-            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        datePatternSpinner.setSelection(patternAssignments.getPattern(patternDate).ordinal)
-        patternCard.addView(datePatternSpinner, LinearLayout.LayoutParams(-1, dp(42)))
-        addSpaceTo(patternCard, 6)
-        patternCard.addView(actionButton(tr("SIMPAN POLA TANGGAL INI", "SAVE PATTERN FOR THIS DATE"), accent) {
-            patternAssignments.setDate(patternDate, ShiftPattern.values()[datePatternSpinner.selectedItemPosition])
-            invalidateScheduleCache()
-            rescheduleFutureShifts()
-            renderDashboard()
-        })
         addSpaceTo(patternCard, 8)
-        patternCard.addView(label(tr("PENGATURAN KHUSUS BULAN INI", "INDIVIDUAL DATE ASSIGNMENTS"), 10f, secondaryText, true))
-        val overrides = patternAssignments.getDateOverrides(patternMonth)
-        val overrideText = if (overrides.isEmpty()) {
-            tr("Belum ada pengaturan khusus. Semua tanggal mengikuti pola default bulan.", "No individual assignments. Dates follow the monthly default.")
-        } else {
-            overrides.entries.sortedBy { it.key }.joinToString("\n") { (date, pattern) ->
-                "${date.format(DateTimeFormatter.ofPattern("dd MMM", currentLocale()))}  •  ${pattern.title}"
+        patternCard.addView(label(tr("Pilih pola yang akan digunakan saat mengatur jadwal bulan ini.", "Choose the pattern to use when editing this month's schedule."), 11f, secondaryText, false))
+        addSpaceTo(patternCard, 6)
+        val monthPatternSpinner = createPatternSpinner(patternAssignments.getMonthDefault(patternMonth))
+        patternCard.addView(monthPatternSpinner, LinearLayout.LayoutParams(-1, dp(44)))
+        addSpaceTo(patternCard, 8)
+        patternCard.addView(actionButton(tr("GUNAKAN POLA INI", "USE THIS PATTERN"), accent) {
+            val chosenPattern = ShiftPattern.values()[monthPatternSpinner.selectedItemPosition]
+            patternAssignments.setMonthDefault(patternMonth, chosenPattern)
+            editingPattern = chosenPattern
+            if (YearMonth.from(selectedDate) != patternMonth) {
+                selectedDate = patternMonth.atDay(1)
+                displayedMonth = patternMonth
             }
-        }
-        patternCard.addView(label(overrideText, 11f, primaryText, false))
+            invalidateScheduleCache()
+            refreshPatternContext(selectedDate)
+            Toast.makeText(this, tr(
+                "${chosenPattern.title} dipilih. Pilih tanggal di kalender, atur shift, lalu simpan.",
+                "${chosenPattern.title} selected. Choose a calendar date, set its shift, and save."
+            ), Toast.LENGTH_LONG).show()
+            renderDashboard()
+        })
+        addSpaceTo(patternCard, 7)
+        patternCard.addView(label(tr("Untuk berganti pola pada tanggal tertentu, pilih pola di sini lalu simpan shift pada tanggal tersebut di kalender. Tanggal lain tidak berubah.", "To change a specific date's pattern, choose it here and save that date's shift in the calendar. Other dates remain unchanged."), 10f, secondaryText, false))
         content.addView(patternCard)
 
         val version = label("VERSI APK  •  Shift Alarm v${BuildConfig.VERSION_NAME}", 9f, secondaryText, true).apply { gravity = Gravity.CENTER }
@@ -605,7 +588,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
     }
 
-    private fun addProfileTile(grid: GridLayout, symbol: String, title: String, tileColor: Int, action: () -> Unit) {
+    private fun addProfileTile(grid: GridLayout, symbol: String, title: String, tileColor: Int, titleSize: Float = 9.5f, action: () -> Unit) {
         val tile = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(9), dp(6), dp(7), dp(6)); background = rounded(cardColor, 12)
@@ -619,14 +602,15 @@ class MainActivity : Activity() {
             }
         }
         tile.addView(label(symbol, 22f, tileColor, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(27), dp(32)))
-        tile.addView(label(title, 10.5f, primaryText, true).apply {
+        tile.addView(label(title, titleSize, primaryText, true).apply {
             gravity = Gravity.CENTER_VERTICAL
-            isSingleLine = true
+            maxLines = 2
+            isSingleLine = false
             ellipsize = TextUtils.TruncateAt.END
         },
             LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) })
         grid.addView(tile, GridLayout.LayoutParams().apply {
-            width = 0; height = dp(52); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            width = 0; height = dp(56); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             setMargins(dp(2), dp(2), dp(2), dp(2))
         })
     }
@@ -807,10 +791,15 @@ class MainActivity : Activity() {
     private fun saveSchedule() {
         refreshPatternContext(selectedDate)
         val shift = ShiftDefinitions.all(activePattern).getOrNull(shiftSpinner.selectedItemPosition) ?: return
-        val oldCode = store.getShift(selectedDate)
+        val previousPattern = patternAssignments.getPattern(selectedDate)
+        val previousStore = ShiftScheduleStore(this, previousPattern)
+        val previousScheduler = AlarmScheduler(this, previousPattern)
+        val oldCode = previousStore.getShift(selectedDate)
         try {
-            if (oldCode != null) scheduler.cancelShift(selectedDate, oldCode)
+            if (oldCode != null) previousScheduler.cancelShift(selectedDate, oldCode)
+            patternAssignments.setDate(selectedDate, activePattern)
             store.setShift(selectedDate, shift.code)
+            editingPattern = null
             invalidateScheduleCache()
             if (scheduler.canScheduleExactAlarms()) {
                 rescheduleFutureShifts()
@@ -825,29 +814,48 @@ class MainActivity : Activity() {
     }
 
     private fun removeSchedule() {
-        refreshPatternContext(selectedDate)
-        val oldCode = store.getShift(selectedDate)
+        val assignedPattern = patternAssignments.getPattern(selectedDate)
+        val assignedStore = ShiftScheduleStore(this, assignedPattern)
+        val assignedScheduler = AlarmScheduler(this, assignedPattern)
+        val assignedPreferences = AlarmPreferences(this, assignedPattern)
+        val oldCode = assignedStore.getShift(selectedDate)
         if (oldCode == null) {
             Toast.makeText(this, tr("Tidak ada jadwal pada tanggal ini.", "No schedule on this date."), Toast.LENGTH_SHORT).show()
             return
         }
-        scheduler.cancelShift(selectedDate, oldCode)
-        store.removeShift(selectedDate)
+        assignedScheduler.cancelShift(selectedDate, oldCode)
+        assignedStore.removeShift(selectedDate)
         invalidateScheduleCache()
-        alarmPreferences.clearAlarmTime(selectedDate)
+        assignedPreferences.clearAlarmTime(selectedDate)
         rescheduleFutureShifts()
         Toast.makeText(this, tr("Jadwal berhasil dihapus.", "Schedule deleted."), Toast.LENGTH_SHORT).show()
         renderDashboard()
     }
 
+    private fun notificationPermissionReady(): Boolean {
+        val manager = getSystemService(android.app.NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = manager.getNotificationChannel(AlarmService.CHANNEL_ID)
+            if (channel != null && channel.importance == android.app.NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
+    }
+
     private fun refreshStatus() {
         val exactOk = scheduler.canScheduleExactAlarms()
         val fullScreenOk = canUseFullScreenAlarm()
+        val notificationsOk = notificationPermissionReady()
+        val green = Color.rgb(43, 145, 119)
+        val red = Color.rgb(196, 67, 78)
         statusText.text = tr(
-            "● Alarm tepat: ${if (exactOk) "Diizinkan" else "Belum diizinkan"}\n● Alarm layar penuh: ${if (fullScreenOk) "Diizinkan" else "Belum diizinkan"}",
-            "● Exact alarm: ${if (exactOk) "Allowed" else "Not allowed"}\n● Full-screen alarm: ${if (fullScreenOk) "Allowed" else "Not allowed"}"
+            "● Alarm tepat: ${if (exactOk) "Izin aktif" else "Izin belum aktif"}\n● Layar penuh: ${if (fullScreenOk) "Izin aktif" else "Izin belum aktif"}\n● Notifikasi alarm: ${if (notificationsOk) "Aktif" else "Tidak aktif"}",
+            "● Exact alarm: ${if (exactOk) "Permission granted" else "Permission missing"}\n● Full screen: ${if (fullScreenOk) "Permission granted" else "Permission missing"}\n● Alarm notifications: ${if (notificationsOk) "Enabled" else "Disabled"}"
         )
-        statusText.setTextColor(if (exactOk && fullScreenOk) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78))
+        statusText.setTextColor(if (exactOk && fullScreenOk && notificationsOk) green else red)
     }
 
     private fun openAlarmTimePicker(alarmType: String) {
@@ -1130,6 +1138,32 @@ class MainActivity : Activity() {
         return if (Build.VERSION.SDK_INT >= 34) {
             getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
         } else true
+    }
+
+    private fun createPatternSpinner(selected: ShiftPattern): Spinner {
+        val spinner = Spinner(this)
+        val titles = ShiftPattern.values().map { it.title }
+        spinner.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, titles) {
+            private fun styled(position: Int, dropdown: Boolean): TextView =
+                TextView(this@MainActivity).apply {
+                    text = titles[position]
+                    textSize = 13f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    setTextColor(primaryText)
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                    minHeight = dp(42)
+                    if (dropdown) background = rounded(cardColor, 9)
+                }
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                styled(position, false)
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View =
+                styled(position, true)
+        }
+        spinner.setSelection(selected.ordinal)
+        spinner.backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
+        spinner.setPopupBackgroundDrawable(rounded(cardColor, 12))
+        return spinner
     }
 
     private fun openAlarmPermissions() {
