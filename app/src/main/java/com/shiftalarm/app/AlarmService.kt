@@ -28,6 +28,7 @@ class AlarmService : Service() {
     private var volumeStartedAt = 0L
     private var rampDurationMs = 30_000L
     private var gradualVolume = true
+    private var activePattern = ShiftPattern.ONE
     private val volumeRamp = object : Runnable {
         override fun run() {
             val player = mediaPlayer ?: return
@@ -57,6 +58,7 @@ class AlarmService : Service() {
         val alarmType = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_TYPE) ?: AlarmScheduler.ALARM_TYPE_START
         val patternId = intent?.getStringExtra(AlarmScheduler.EXTRA_PATTERN_ID) ?: ShiftPattern.ONE.id
         val pattern = ShiftPattern.fromId(patternId)
+        activePattern = pattern
         if (date.isNotBlank()) {
             AlarmPreferences(this, pattern).setActiveAlarm(shiftCode, date, alarmTime ?: "00:00", alarmType, pattern.id)
         }
@@ -133,7 +135,7 @@ class AlarmService : Service() {
 
     private fun startAlarmSound() {
         stopAlarmSound()
-        val prefs = AlarmPreferences(this)
+        val prefs = AlarmPreferences(this, activePattern)
         gradualVolume = prefs.isGradualVolume()
         rampDurationMs = prefs.getRampDurationSeconds() * 1000L
         val selected = prefs.getRingtoneUri()
