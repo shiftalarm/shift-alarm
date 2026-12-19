@@ -55,20 +55,22 @@ class AlarmService : Service() {
         val date = intent?.getStringExtra(AlarmScheduler.EXTRA_DATE) ?: ""
         val alarmTime = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_TIME)
         val alarmType = intent?.getStringExtra(AlarmScheduler.EXTRA_ALARM_TYPE) ?: AlarmScheduler.ALARM_TYPE_START
+        val patternId = intent?.getStringExtra(AlarmScheduler.EXTRA_PATTERN_ID) ?: ShiftPattern.ONE.id
+        val pattern = ShiftPattern.fromId(patternId)
         if (date.isNotBlank()) {
-            AlarmPreferences(this).setActiveAlarm(shiftCode, date, alarmTime ?: "00:00", alarmType)
+            AlarmPreferences(this, pattern).setActiveAlarm(shiftCode, date, alarmTime ?: "00:00", alarmType, pattern.id)
         }
-        val notification = buildNotification(shiftCode, date, alarmTime, alarmType)
+        val notification = buildNotification(shiftCode, date, alarmTime, alarmType, pattern.id)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         } else startForeground(NOTIFICATION_ID, notification)
         startAlarmSound()
         startVibration()
-        openAlarmScreenWhenDeviceInteractive(shiftCode, date, alarmTime, alarmType)
+        openAlarmScreenWhenDeviceInteractive(shiftCode, date, alarmTime, alarmType, pattern.id)
         return START_REDELIVER_INTENT
     }
 
-    private fun openAlarmScreenWhenDeviceInteractive(shiftCode: String, date: String, alarmTime: String?, alarmType: String) {
+    private fun openAlarmScreenWhenDeviceInteractive(shiftCode: String, date: String, alarmTime: String?, alarmType: String, patternId: String) {
         val power = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!power.isInteractive) return
         val screenIntent = Intent(this, AlarmScreenActivity::class.java).apply {
@@ -76,6 +78,7 @@ class AlarmService : Service() {
             putExtra(AlarmScheduler.EXTRA_DATE, date)
             putExtra(AlarmScheduler.EXTRA_ALARM_TIME, alarmTime)
             putExtra(AlarmScheduler.EXTRA_ALARM_TYPE, alarmType)
+            putExtra(AlarmScheduler.EXTRA_PATTERN_ID, patternId)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         try { startActivity(screenIntent) } catch (error: Exception) { error.printStackTrace() }
@@ -92,28 +95,30 @@ class AlarmService : Service() {
         }
     }
 
-    private fun createActionPendingIntent(action: String, shiftCode: String, date: String, alarmType: String, alarmTime: String?, requestCode: Int): PendingIntent {
+    private fun createActionPendingIntent(action: String, shiftCode: String, date: String, alarmType: String, alarmTime: String?, patternId: String, requestCode: Int): PendingIntent {
         val intent = Intent(this, AlarmActionReceiver::class.java).apply {
             this.action = action
             putExtra(AlarmScheduler.EXTRA_SHIFT_CODE, shiftCode)
             putExtra(AlarmScheduler.EXTRA_DATE, date)
             putExtra(AlarmScheduler.EXTRA_ALARM_TYPE, alarmType)
             putExtra(AlarmScheduler.EXTRA_ALARM_TIME, alarmTime)
+            putExtra(AlarmScheduler.EXTRA_PATTERN_ID, patternId)
         }
         return PendingIntent.getBroadcast(this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun buildNotification(shiftCode: String, date: String, alarmTime: String?, alarmType: String): Notification {
+    private fun buildNotification(shiftCode: String, date: String, alarmTime: String?, alarmType: String, patternId: String): Notification {
         val screenIntent = Intent(this, AlarmScreenActivity::class.java).apply {
             putExtra(AlarmScheduler.EXTRA_SHIFT_CODE, shiftCode)
             putExtra(AlarmScheduler.EXTRA_DATE, date)
             putExtra(AlarmScheduler.EXTRA_ALARM_TIME, alarmTime)
             putExtra(AlarmScheduler.EXTRA_ALARM_TYPE, alarmType)
+            putExtra(AlarmScheduler.EXTRA_PATTERN_ID, patternId)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val fullScreen = PendingIntent.getActivity(this, 10000, screenIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val stop = createActionPendingIntent(AlarmActionReceiver.ACTION_STOP, shiftCode, date, alarmType, alarmTime, 10001)
-        val snooze = createActionPendingIntent(AlarmActionReceiver.ACTION_SNOOZE, shiftCode, date, alarmType, alarmTime, 10002)
+        val stop = createActionPendingIntent(AlarmActionReceiver.ACTION_STOP, shiftCode, date, alarmType, alarmTime, patternId, 10001)
+        val snooze = createActionPendingIntent(AlarmActionReceiver.ACTION_SNOOZE, shiftCode, date, alarmType, alarmTime, patternId, 10002)
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("SHIFT ALARM")
