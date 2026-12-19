@@ -38,6 +38,8 @@ class BootReceiver : BroadcastReceiver() {
             val schedulesByPattern = ShiftPattern.entries.associateWith { pattern ->
                 ShiftScheduleStore(app, pattern).getAllShifts().toSortedMap()
             }
+            val activePattern = ShiftPattern.fromId(app.getSharedPreferences("shift_alarm_pattern", Context.MODE_PRIVATE).getString("active_pattern", ShiftPattern.ONE.id))
+            val activeSchedules = schedulesByPattern[activePattern].orEmpty()
             val savedScheduleCount = schedulesByPattern.values.sumOf { it.size }
             val schedulerPermissionCheck = AlarmScheduler(app, ShiftPattern.ONE)
 
@@ -61,9 +63,8 @@ class BootReceiver : BroadcastReceiver() {
             val failures = mutableListOf<String>()
 
             // Include yesterday so overnight shifts can retain their end alarm.
-            for ((pattern, schedules) in schedulesByPattern) {
-              val scheduler = AlarmScheduler(app, pattern)
-              for ((date, code) in schedules) {
+            for ((date, code) in activeSchedules) {
+              val scheduler = AlarmScheduler(app, activePattern)
                 if (date.isBefore(today.minusDays(1))) {
                     skipped++
                     continue
@@ -75,7 +76,6 @@ class BootReceiver : BroadcastReceiver() {
                     failures += "$date/$code: ${error.javaClass.simpleName}: ${error.message}"
                     Log.e(TAG, "Could not restore shift $code on $date", error)
                 }
-              }
             }
 
             val settings = AlarmPreferences(app, ShiftPattern.fromId(ShiftPattern.ONE.id))
@@ -101,7 +101,7 @@ class BootReceiver : BroadcastReceiver() {
             diagnostics.edit()
                 .putString("last_event", action)
                 .putString("last_result", result)
-                .putInt("saved_shifts", schedules)
+                .putInt("saved_shifts", savedScheduleCount)
                 .putInt("scheduled_shifts", scheduled)
                 .putInt("skipped_past_shifts", skipped)
                 .putInt("failed_shifts", failures.size)
