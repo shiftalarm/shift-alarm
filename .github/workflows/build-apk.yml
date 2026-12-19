@@ -9,6 +9,7 @@ on:
       - 'fix/daily-pattern-monthly-summary-performance'
     paths:
       - 'app/**'
+      - 'scripts/**'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
