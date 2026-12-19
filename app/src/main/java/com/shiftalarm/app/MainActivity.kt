@@ -523,8 +523,8 @@ class MainActivity : Activity() {
         ))
         addSpaceTo(alarmCard, 3)
         alarmCard.addView(label(
-            tr("● Izin layar penuh: " + if (fullScreenAllowed) "Aktif" else "Belum aktif",
-               "● Full-screen permission: " + if (fullScreenAllowed) "Granted" else "Not granted"),
+            tr("● Layar penuh saat layar mati/terkunci: " + if (fullScreenAllowed) "Siap" else "Belum siap",
+               "● Full screen while screen is off/locked: " + if (fullScreenAllowed) "Ready" else "Not ready"),
             10f, if (fullScreenAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78), true
         ))
         addSpaceTo(alarmCard, 3)
@@ -856,8 +856,8 @@ class MainActivity : Activity() {
         val green = Color.rgb(43, 145, 119)
         val red = Color.rgb(196, 67, 78)
         statusText.text = tr(
-            "● Izin alarm tepat: ${if (exactOk) "Aktif" else "Belum aktif"}\n● Tampilan layar penuh: ${if (fullScreenOk) "Siap" else "Belum siap — periksa izin, notifikasi, dan kanal alarm"}\n● Notifikasi alarm: ${if (notificationsOk) "Aktif" else "Tidak aktif"}",
-            "● Exact alarm permission: ${if (exactOk) "Granted" else "Missing"}\n● Full-screen presentation: ${if (fullScreenOk) "Ready" else "Not ready — check permission, notifications, and alarm channel"}\n● Alarm notifications: ${if (notificationsOk) "Enabled" else "Disabled"}"
+            "● Izin alarm tepat: ${if (exactOk) "Aktif" else "Belum aktif"}\n● Layar penuh saat layar mati/terkunci: ${if (fullScreenOk) "Siap" else "Belum siap — periksa izin dan notifikasi"}\n● Notifikasi alarm: ${if (notificationsOk) "Aktif" else "Tidak aktif"}\n\nCatatan: Saat HP sedang digunakan, Android dapat menampilkan alarm sebagai notifikasi pop-up, bukan mengambil alih layar.",
+            "● Exact alarm permission: ${if (exactOk) "Granted" else "Missing"}\n● Full screen while screen is off/locked: ${if (fullScreenOk) "Ready" else "Not ready — check permission and notifications"}\n● Alarm notifications: ${if (notificationsOk) "Enabled" else "Disabled"}\n\nNote: While the phone is in use, Android may show the alarm as a heads-up notification instead of taking over the screen."
         )
         statusText.setTextColor(if (exactOk && fullScreenOk && notificationsOk) green else red)
     }
