@@ -29,6 +29,7 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var store: ShiftScheduleStore
+    private var activePattern = ShiftPattern.ONE
     private lateinit var scheduler: AlarmScheduler
     private lateinit var alarmPreferences: AlarmPreferences
     private lateinit var content: LinearLayout
@@ -89,9 +90,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        store = ShiftScheduleStore(this)
-        scheduler = AlarmScheduler(this)
-        alarmPreferences = AlarmPreferences(this)
+        val patternPrefs = getSharedPreferences("shift_alarm_pattern", MODE_PRIVATE)
+        activePattern = ShiftPattern.fromId(patternPrefs.getString("active_pattern", ShiftPattern.ONE.id))
+        store = ShiftScheduleStore(this, activePattern)
+        scheduler = AlarmScheduler(this, activePattern)
+        alarmPreferences = AlarmPreferences(this, activePattern)
         val prefs = getSharedPreferences("shift_alarm_appearance", MODE_PRIVATE)
         darkMode = prefs.getBoolean("dark_mode", true)
         accentIndex = prefs.getInt("accent_index", 0).coerceIn(accents.indices)
@@ -167,6 +170,16 @@ class MainActivity : Activity() {
         renderDashboard()
     }
 
+    private fun changePattern(pattern: ShiftPattern) {
+        activePattern = pattern
+        getSharedPreferences("shift_alarm_pattern", MODE_PRIVATE).edit()
+            .putString("active_pattern", pattern.id).apply()
+        store = ShiftScheduleStore(this, activePattern)
+        scheduler = AlarmScheduler(this, activePattern)
+        alarmPreferences = AlarmPreferences(this, activePattern)
+        renderDashboard()
+    }
+
     private fun renderDashboard() {
         content.animate().cancel()
         content.alpha = 0f
@@ -185,6 +198,23 @@ class MainActivity : Activity() {
             animateContentIn()
             return
         }
+
+        val patternCard = card()
+        patternCard.addView(label(tr("POLA JADWAL DINAS", "SHIFT SCHEDULE PATTERN"), 11f, primaryText, true))
+        addSpaceTo(patternCard, 8)
+        val patternChoices = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf(ShiftPattern.ONE, ShiftPattern.TWO).forEach { option ->
+            val selected = activePattern == option
+            patternChoices.addView(actionButton(option.title, if (selected) accent else Color.rgb(61, 91, 125)) {
+                if (activePattern != option) changePattern(option)
+            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                marginEnd = if (option == ShiftPattern.ONE) dp(6) else 0
+                marginStart = if (option == ShiftPattern.TWO) dp(6) else 0
+            })
+        }
+        patternCard.addView(patternChoices)
+        content.addView(patternCard)
+        addSpace(12)
 
         val hero = card()
         hero.addView(label(tr("DASHBOARD", "DASHBOARD"), 11f, accent, true))
@@ -240,7 +270,7 @@ class MainActivity : Activity() {
         editor.addView(label(tr("Pilih kode shift", "Choose shift code"), 12f, secondaryText, true))
         addSpaceTo(editor, 6)
         shiftSpinner = Spinner(this)
-        val options = ShiftDefinitions.all.map { "${it.code}   •   ${it.startTime} – ${it.endTime}" }
+        val options = ShiftDefinitions.all(activePattern).map { "${it.code}   •   ${it.startTime} – ${it.endTime}" }
         val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, options) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val item = super.getView(position, convertView, parent) as TextView
@@ -262,7 +292,7 @@ class MainActivity : Activity() {
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         shiftSpinner.adapter = adapter
         val existing = store.getShift(selectedDate)
-        val selectedIndex = ShiftDefinitions.all.indexOfFirst { it.code == existing }
+        val selectedIndex = ShiftDefinitions.all(activePattern).indexOfFirst { it.code == existing }
         if (selectedIndex >= 0) shiftSpinner.setSelection(selectedIndex)
         editor.addView(shiftSpinner, LinearLayout.LayoutParams(-1, dp(48)))
         addSpaceTo(editor, 8)
@@ -316,7 +346,7 @@ class MainActivity : Activity() {
             addSpaceTo(summaryCard, 12)
             summaryCard.addView(label(tr("DAFTAR JADWAL", "SCHEDULE LIST"), 10f, secondaryText, true))
             schedules.forEach { (date, code) ->
-                val shift = ShiftDefinitions.find(code)
+                val shift = ShiftDefinitions.find(code, activePattern)
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -583,7 +613,7 @@ class MainActivity : Activity() {
         upcomingText.text = if (upcoming == null) {
             tr("Belum ada jadwal tersimpan", "No saved schedule yet")
         } else {
-            val shift = ShiftDefinitions.find(upcoming.value)
+            val shift = ShiftDefinitions.find(upcoming.value, activePattern)
             val startTime = shift?.let { alarmPreferences.getStartAlarmTime(upcoming.key, it.startTime) }?.toString() ?: "--:--"
             "${upcoming.value}  •  ${upcoming.key.format(DateTimeFormatter.ofPattern("dd MMMM yyyy", currentLocale()))}\n${tr("Mulai", "Starts")} $startTime"
         }
@@ -602,7 +632,7 @@ class MainActivity : Activity() {
     }
 
     private fun saveSchedule() {
-        val shift = ShiftDefinitions.all.getOrNull(shiftSpinner.selectedItemPosition) ?: return
+        val shift = ShiftDefinitions.all(activePattern).getOrNull(shiftSpinner.selectedItemPosition) ?: return
         val oldCode = store.getShift(selectedDate)
         try {
             if (oldCode != null) scheduler.cancelShift(selectedDate, oldCode)
