@@ -22,6 +22,7 @@ class AlarmScheduler(context: Context, private val pattern: ShiftPattern = Shift
         const val EXTRA_ALARM_TIME = "alarm_time"
         const val EXTRA_ALARM_TYPE = "alarm_type"
         const val EXTRA_PATTERN_ID = "pattern_id"
+        const val EXTRA_TRIGGER_AT = "trigger_at"
         const val ALARM_TYPE_START = "START"
         const val ALARM_TYPE_END = "END"
         const val ATTENDANCE_REMINDER_MINUTES = 30
@@ -67,12 +68,7 @@ class AlarmScheduler(context: Context, private val pattern: ShiftPattern = Shift
     ) {
         if (!canScheduleExactAlarms()) throw SecurityException("Izin alarm tepat belum diberikan")
         val triggerMillis = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        // A shared instant identity prevents duplicate alarms at shift boundaries.
-        val requestCode = if (reminderMinutes > 0) {
-            "$date-$shiftCode-$reminderMinutes-${pattern.id}".hashCode()
-        } else {
-            boundaryRequestCode(dateTime)
-        }
+        val requestCode = scheduledRequestCode(date, shiftCode, reminderMinutes, alarmType)
         val intent = Intent(appContext, AlarmReceiver::class.java).apply {
             action = ACTION_ALARM
             putExtra(EXTRA_SHIFT_CODE, shiftCode)
@@ -81,6 +77,7 @@ class AlarmScheduler(context: Context, private val pattern: ShiftPattern = Shift
             putExtra(EXTRA_ALARM_TIME, alarmTime)
             putExtra(EXTRA_ALARM_TYPE, alarmType)
             putExtra(EXTRA_PATTERN_ID, pattern.id)
+            putExtra(EXTRA_TRIGGER_AT, triggerMillis)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             appContext, requestCode, intent,
@@ -126,6 +123,7 @@ class AlarmScheduler(context: Context, private val pattern: ShiftPattern = Shift
             putExtra(EXTRA_ALARM_TIME, active.alarmTime)
             putExtra(EXTRA_ALARM_TYPE, active.alarmType)
             putExtra(EXTRA_PATTERN_ID, active.patternId)
+            putExtra(EXTRA_TRIGGER_AT, triggerMillis)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             appContext, requestCode, intent,
@@ -146,26 +144,20 @@ class AlarmScheduler(context: Context, private val pattern: ShiftPattern = Shift
         )
     }
 
-    // Routine rescheduling must not erase a pending five-minute snooze.
+    // Cancel only this shift's alarms. Other shifts may share the same trigger instant.
     fun cancelScheduledAlarms(date: LocalDate, shiftCode: String) {
-        val shift = ShiftDefinitions.find(shiftCode, pattern) ?: return
         val prefs = AlarmPreferences(appContext, pattern)
-        val start = LocalDateTime.of(date, prefs.getStartAlarmTime(date, shift.startTime))
-        val endDate = date.plusDays(shift.endDayOffset.toLong())
-        val end = LocalDateTime.of(endDate, prefs.getEndAlarmTime(date, shift.endTime))
-        val reminder = start.minusMinutes(ATTENDANCE_REMINDER_MINUTES.toLong())
-        cancelPending(reminderRequestCode(date, shiftCode), ACTION_ALARM)
-        cancelPending(boundaryRequestCode(start), ACTION_ALARM)
-        cancelPending(boundaryRequestCode(end), ACTION_ALARM)
-        for (minutes in LEGACY_REMINDER_MINUTES) cancelPending("$date-$shiftCode-$minutes".hashCode(), ACTION_ALARM)
-        cancelPending("$date-$shiftCode-END".hashCode(), ACTION_ALARM)
+        cancelPending(scheduledRequestCode(date, shiftCode, ATTENDANCE_REMINDER_MINUTES, ALARM_TYPE_START), ACTION_ALARM)
+        cancelPending(scheduledRequestCode(date, shiftCode, 0, ALARM_TYPE_START), ACTION_ALARM)
+        cancelPending(scheduledRequestCode(date, shiftCode, 0, ALARM_TYPE_END), ACTION_ALARM)
+        for (minutes in LEGACY_REMINDER_MINUTES) {
+            cancelPending("$date-$shiftCode-$minutes".hashCode(), ACTION_ALARM)
+            cancelPending("$date-$shiftCode-END".hashCode(), ACTION_ALARM)
+        }
     }
 
-    private fun reminderRequestCode(date: LocalDate, shiftCode: String): Int =
-        "$date-$shiftCode-$ATTENDANCE_REMINDER_MINUTES-${pattern.id}".hashCode()
-
-    private fun boundaryRequestCode(time: LocalDateTime): Int =
-        "SHIFT-BOUNDARY-" + time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli().hashCode()
+    private fun scheduledRequestCode(date: LocalDate, shiftCode: String, reminderMinutes: Int, alarmType: String): Int =
+        "$date-$shiftCode-$reminderMinutes-$alarmType-${pattern.id}".hashCode()
 
     private fun cancelPending(requestCode: Int, action: String) {
         val intent = Intent(appContext, AlarmReceiver::class.java).apply { this.action = action }
