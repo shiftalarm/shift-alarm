@@ -69,7 +69,7 @@ checks = {
     "switching date pattern preserves the old pattern's alarm cleanup": "previousScheduler.cancelShift(selectedDate, oldCode)" in main_source,
     "summary description does not mention patterns": "termasuk dari Pola 1 dan Pola 2" not in main_source and "Monthly summary combines shift codes from Pattern 1 and Pattern 2" not in main_source,
     "dark mode uses theme-aware text in shift and pattern controls": "setTextColor(primaryText)" in main_source and "setTextColor(if (isSelected) Color.WHITE" in main_source,
-    "wallpaper label uses a smaller fitting title": 'tr("WALLPAPER BAWAAN", "BUILT-IN WALLPAPER"), secondaryText, 8.5f' in main_source,
+    "wallpaper label uses a readable slightly larger title": 'tr("WALLPAPER BAWAAN", "BUILT-IN WALLPAPER"), secondaryText, 9.5f' in main_source,
     "wallpaper tile supports two-line text": "maxLines = 2" in main_source, 
     "alarm status checks full-screen permission and notification channel": "fullScreenAlarmReady()" in main_source and "channel.importance < android.app.NotificationManager.IMPORTANCE_HIGH" in main_source,
     "calendar reads pattern assigned to each date": "patternAssignments.getPattern(date)" in main_source,
