@@ -38,16 +38,25 @@ class AlarmReceiver : BroadcastReceiver() {
             val shiftDate = runCatching { LocalDate.parse(date) }.getOrNull()
             if (shiftDate != null) {
                 val schedules = ShiftScheduleStore(context, ShiftPattern.TWO)
-                val pairedCode = when {
+                val prefs = AlarmPreferences(context, ShiftPattern.TWO)
+                val isExactlyMidnight = Instant.ofEpochMilli(triggerAt)
+                    .atZone(ZoneId.systemDefault()).toLocalTime().toString() == "00:00"
+                val pairedCode = if (!isExactlyMidnight) null else when {
                     alarmType == AlarmScheduler.ALARM_TYPE_END && shiftCode in setOf("MF1", "MO1") -> {
-                        val nextCode = schedules.getShift(shiftDate.plusDays(1))
+                        val nextDate = shiftDate.plusDays(1)
+                        val nextCode = schedules.getShift(nextDate)
                         val expected = if (shiftCode == "MF1") "MF2" else "MO2"
-                        if (nextCode == expected) expected else null
+                        val nextDefinition = ShiftDefinitions.find(expected, ShiftPattern.TWO)
+                        val nextStart = nextDefinition?.let { prefs.getStartAlarmTime(nextDate, it.startTime) }
+                        if (nextCode == expected && nextStart?.toString() == "00:00") expected else null
                     }
                     alarmType == AlarmScheduler.ALARM_TYPE_START && shiftCode in setOf("MF2", "MO2") -> {
-                        val previousCode = schedules.getShift(shiftDate.minusDays(1))
+                        val previousDate = shiftDate.minusDays(1)
+                        val previousCode = schedules.getShift(previousDate)
                         val expected = if (shiftCode == "MF2") "MF1" else "MO1"
-                        if (previousCode == expected) expected else null
+                        val previousDefinition = ShiftDefinitions.find(expected, ShiftPattern.TWO)
+                        val previousEnd = previousDefinition?.let { prefs.getEndAlarmTime(previousDate, it.endTime) }
+                        if (previousCode == expected && previousEnd?.toString() == "00:00") expected else null
                     }
                     else -> null
                 }
@@ -68,12 +77,14 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
 
-        // Two shifts can share one instant (for example midnight). Ring only once.
-        if (!isSnooze && triggerAt > 0L) {
+        // Deduplicate only a verified paired midnight transition. Unrelated
+        // shifts that happen to share a trigger instant must still ring.
+        if (!isSnooze && resolvedAlarmType == AlarmScheduler.ALARM_TYPE_TRANSITION && triggerAt > 0L) {
             val dedupe = context.getSharedPreferences("shift_alarm_delivery_dedupe", Context.MODE_PRIVATE)
+            val transitionKey = "transition_${resolvedDate}_${resolvedShiftCode}"
             synchronized(AlarmReceiver::class.java) {
-                if (dedupe.getLong("last_trigger_at", Long.MIN_VALUE) == triggerAt) return
-                dedupe.edit().putLong("last_trigger_at", triggerAt).commit()
+                if (dedupe.getLong(transitionKey, Long.MIN_VALUE) == triggerAt) return
+                dedupe.edit().putLong(transitionKey, triggerAt).commit()
             }
         }
 
