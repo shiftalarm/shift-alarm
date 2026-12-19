@@ -411,47 +411,6 @@ class MainActivity : Activity() {
         content.addView(attendanceCard)
     }
 
-        val summaryCard = card()
-        summaryCard.addView(label(tr("TOTAL JADWAL", "TOTAL SCHEDULES"), 11f, accent, true))
-        addSpaceTo(summaryCard, 6)
-        summaryCard.addView(label(schedules.size.toString() + if (language == "en") " saved dates" else " tanggal tersimpan", 15f, primaryText, true))
-        addSpaceTo(summaryCard, 12)
-        if (schedules.isEmpty()) {
-            summaryCard.addView(label(tr("Belum ada jadwal. Tambahkan jadwal melalui halaman Home.", "No schedules yet. Add one from the Home page."), 13f, secondaryText, false))
-        } else {
-            summaryCard.addView(label(tr("REKAP PER JENIS SHIFT", "SHIFTS BY TYPE"), 10f, secondaryText, true))
-            addSpaceTo(summaryCard, 5)
-            schedules.values.groupingBy { it }.eachCount().toSortedMap().forEach { (code, count) ->
-                summaryCard.addView(label("$code   •   $count " + if (language == "en") "days" else "hari", 13f, primaryText, false))
-            }
-            addSpaceTo(summaryCard, 12)
-            summaryCard.addView(label(tr("DAFTAR JADWAL", "SCHEDULE LIST"), 10f, secondaryText, true))
-            schedules.forEach { (date, code) ->
-                val shift = ShiftDefinitions.find(code, activePattern)
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(9), 0, dp(9))
-                }
-                val dateText = label(date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", currentLocale())), 13f, primaryText, true)
-                row.addView(dateText, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(label(code, 13f, accent, true))
-                val startShown = shift?.let { alarmPreferences.getStartAlarmTime(date, it.startTime) }?.toString() ?: "--:--"
-                val endShown = shift?.let { alarmPreferences.getEndAlarmTime(date, it.endTime) }?.toString() ?: "--:--"
-                row.addView(label("   $startShown–$endShown", 11f, secondaryText, false))
-                row.setOnClickListener {
-                    selectedDate = date
-                    displayedMonth = YearMonth.from(date)
-                    currentTab = "home"
-                    renderDashboard()
-                }
-                summaryCard.addView(row)
-                val line = View(this).apply { setBackgroundColor(if (darkMode) Color.rgb(43, 57, 76) else Color.rgb(229, 234, 241)) }
-                summaryCard.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
-            }
-        }
-        content.addView(summaryCard)
-    }
 
     private fun renderProfileScreen() {
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
