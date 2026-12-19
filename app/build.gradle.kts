@@ -16,8 +16,8 @@ android {
         applicationId = "com.shiftalarm.app2"
         minSdk = 30
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.2.5"
+        versionCode = 11
+        versionName = "1.2.4"
     }
 
     signingConfigs {
