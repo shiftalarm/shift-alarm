@@ -179,6 +179,7 @@ class AlarmScreenActivity : Activity() {
             putExtra(AlarmScheduler.EXTRA_DATE, date.toString())
             putExtra(AlarmScheduler.EXTRA_ALARM_TYPE, alarmType)
             putExtra(AlarmScheduler.EXTRA_ALARM_TIME, configuredAlarmTime?.toString())
+            putExtra(AlarmScheduler.EXTRA_PATTERN_ID, pattern.id)
         }
         sendBroadcast(actionIntent)
         finish()
