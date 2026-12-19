@@ -225,6 +225,9 @@ class MainActivity : Activity() {
             })
         }
         patternCard.addView(patternChoices)
+        addSpaceTo(patternCard, 6)
+        val patternCodes = ShiftDefinitions.all(activePattern).joinToString("  •  ") { it.code }
+        patternCard.addView(label(tr("Kode shift: $patternCodes", "Shift codes: $patternCodes"), 11f, secondaryText, false))
         content.addView(patternCard)
         addSpace(12)
 
