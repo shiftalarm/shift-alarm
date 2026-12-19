@@ -9,6 +9,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 class AlarmReceiver : BroadcastReceiver() {
 
@@ -25,6 +28,39 @@ class AlarmReceiver : BroadcastReceiver() {
         val patternId = intent.getStringExtra(AlarmScheduler.EXTRA_PATTERN_ID) ?: ShiftPattern.ONE.id
         val reminderMinutes = intent.getIntExtra(AlarmScheduler.EXTRA_REMINDER, 0)
         val triggerAt = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0L)
+
+        var resolvedShiftCode = shiftCode
+        var resolvedDate = date
+        var resolvedAlarmTime = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TIME)
+        var resolvedAlarmType = alarmType
+
+        if (!isSnooze && patternId == ShiftPattern.TWO.id && triggerAt > 0L) {
+            val shiftDate = runCatching { LocalDate.parse(date) }.getOrNull()
+            if (shiftDate != null) {
+                val schedules = ShiftScheduleStore(context, ShiftPattern.TWO)
+                val pairedCode = when {
+                    alarmType == AlarmScheduler.ALARM_TYPE_END && shiftCode in setOf("MF1", "MO1") -> {
+                        val nextCode = schedules.getShift(shiftDate.plusDays(1))
+                        val expected = if (shiftCode == "MF1") "MF2" else "MO2"
+                        if (nextCode == expected) expected else null
+                    }
+                    alarmType == AlarmScheduler.ALARM_TYPE_START && shiftCode in setOf("MF2", "MO2") -> {
+                        val previousCode = schedules.getShift(shiftDate.minusDays(1))
+                        val expected = if (shiftCode == "MF2") "MF1" else "MO1"
+                        if (previousCode == expected) expected else null
+                    }
+                    else -> null
+                }
+                if (pairedCode != null) {
+                    val firstCode = if (shiftCode.endsWith("1")) shiftCode else pairedCode
+                    val secondCode = if (shiftCode.endsWith("2")) shiftCode else pairedCode
+                    resolvedShiftCode = "$firstCode+$secondCode"
+                    resolvedDate = Instant.ofEpochMilli(triggerAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+                    resolvedAlarmTime = "00:00"
+                    resolvedAlarmType = AlarmScheduler.ALARM_TYPE_TRANSITION
+                }
+            }
+        }
 
         if (!isSnooze && alarmType == AlarmScheduler.ALARM_TYPE_START &&
             reminderMinutes == AlarmScheduler.ATTENDANCE_REMINDER_MINUTES) {
@@ -43,11 +79,11 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val serviceIntent = Intent(context, AlarmService::class.java).apply {
             action = intent.action ?: AlarmScheduler.ACTION_ALARM
-            putExtra(AlarmScheduler.EXTRA_SHIFT_CODE, shiftCode)
-            putExtra(AlarmScheduler.EXTRA_DATE, date)
+            putExtra(AlarmScheduler.EXTRA_SHIFT_CODE, resolvedShiftCode)
+            putExtra(AlarmScheduler.EXTRA_DATE, resolvedDate)
             putExtra(AlarmScheduler.EXTRA_REMINDER, 0)
-            putExtra(AlarmScheduler.EXTRA_ALARM_TIME, intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TIME))
-            putExtra(AlarmScheduler.EXTRA_ALARM_TYPE, alarmType)
+            putExtra(AlarmScheduler.EXTRA_ALARM_TIME, resolvedAlarmTime)
+            putExtra(AlarmScheduler.EXTRA_ALARM_TYPE, resolvedAlarmType)
             putExtra(AlarmScheduler.EXTRA_PATTERN_ID, patternId)
         }
 
