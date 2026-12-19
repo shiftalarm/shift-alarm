@@ -35,14 +35,16 @@ class BootReceiver : BroadcastReceiver() {
         val attemptedAt = System.currentTimeMillis()
 
         try {
-            val scheduler = AlarmScheduler(app)
-            val schedules = ShiftScheduleStore(app).getAllShifts().toSortedMap()
+            val schedulesByPattern = ShiftPattern.entries.associateWith { pattern ->
+                ShiftScheduleStore(app, pattern).getAllShifts().toSortedMap()
+            }
+            val schedules = schedulesByPattern.values.sumOf { it.size }
 
             if (!scheduler.canScheduleExactAlarms()) {
                 diagnostics.edit()
                     .putString("last_event", action)
                     .putString("last_result", "Izin Alarm & reminders belum aktif")
-                    .putInt("saved_shifts", schedules.size)
+                    .putInt("saved_shifts", schedules)
                     .putInt("scheduled_shifts", 0)
                     .putInt("failed_shifts", 0)
                     .putBoolean("exact_alarm_permission", false)
@@ -58,7 +60,9 @@ class BootReceiver : BroadcastReceiver() {
             val failures = mutableListOf<String>()
 
             // Include yesterday so overnight shifts can retain their end alarm.
-            for ((date, code) in schedules) {
+            for ((pattern, schedules) in schedulesByPattern) {
+              val scheduler = AlarmScheduler(app, pattern)
+              for ((date, code) in schedules) {
                 if (date.isBefore(today.minusDays(1))) {
                     skipped++
                     continue
@@ -70,9 +74,10 @@ class BootReceiver : BroadcastReceiver() {
                     failures += "$date/$code: ${error.javaClass.simpleName}: ${error.message}"
                     Log.e(TAG, "Could not restore shift $code on $date", error)
                 }
+              }
             }
 
-            val settings = AlarmPreferences(app)
+            val settings = AlarmPreferences(app, ShiftPattern.fromId(ShiftPattern.ONE.id))
             val active = settings.getActiveAlarm()
             var activeRestored = false
             if (active != null) {
@@ -81,7 +86,7 @@ class BootReceiver : BroadcastReceiver() {
                     settings.clearActiveAlarm()
                 } else {
                     try {
-                        scheduler.scheduleActiveAlarmRestore(active)
+                        AlarmScheduler(app, ShiftPattern.fromId(active.patternId)).scheduleActiveAlarmRestore(active)
                         activeRestored = true
                     } catch (error: Exception) {
                         failures += "active alarm: ${error.javaClass.simpleName}: ${error.message}"
@@ -95,7 +100,7 @@ class BootReceiver : BroadcastReceiver() {
             diagnostics.edit()
                 .putString("last_event", action)
                 .putString("last_result", result)
-                .putInt("saved_shifts", schedules.size)
+                .putInt("saved_shifts", schedules)
                 .putInt("scheduled_shifts", scheduled)
                 .putInt("skipped_past_shifts", skipped)
                 .putInt("failed_shifts", failures.size)
