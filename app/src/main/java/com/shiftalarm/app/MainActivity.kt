@@ -171,12 +171,24 @@ class MainActivity : Activity() {
     }
 
     private fun changePattern(pattern: ShiftPattern) {
+        val previousPattern = activePattern
+        if (previousPattern == pattern) return
+        val previousStore = ShiftScheduleStore(this, previousPattern)
+        val previousScheduler = AlarmScheduler(this, previousPattern)
+        previousStore.getAllShifts().forEach { (date, code) ->
+            previousScheduler.cancelShift(date, code)
+        }
         activePattern = pattern
         getSharedPreferences("shift_alarm_pattern", MODE_PRIVATE).edit()
             .putString("active_pattern", pattern.id).apply()
         store = ShiftScheduleStore(this, activePattern)
         scheduler = AlarmScheduler(this, activePattern)
         alarmPreferences = AlarmPreferences(this, activePattern)
+        if (scheduler.canScheduleExactAlarms()) {
+            store.getAllShifts().forEach { (date, code) ->
+                runCatching { scheduler.scheduleShift(date, code) }
+            }
+        }
         renderDashboard()
     }
 
