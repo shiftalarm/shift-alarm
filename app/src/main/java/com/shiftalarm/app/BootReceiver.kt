@@ -38,19 +38,20 @@ class BootReceiver : BroadcastReceiver() {
             val schedulesByPattern = ShiftPattern.entries.associateWith { pattern ->
                 ShiftScheduleStore(app, pattern).getAllShifts().toSortedMap()
             }
-            val schedules = schedulesByPattern.values.sumOf { it.size }
+            val savedScheduleCount = schedulesByPattern.values.sumOf { it.size }
+            val schedulerPermissionCheck = AlarmScheduler(app, ShiftPattern.ONE)
 
-            if (!scheduler.canScheduleExactAlarms()) {
+            if (!schedulerPermissionCheck.canScheduleExactAlarms()) {
                 diagnostics.edit()
                     .putString("last_event", action)
                     .putString("last_result", "Izin Alarm & reminders belum aktif")
-                    .putInt("saved_shifts", schedules)
+                    .putInt("saved_shifts", savedScheduleCount)
                     .putInt("scheduled_shifts", 0)
                     .putInt("failed_shifts", 0)
                     .putBoolean("exact_alarm_permission", false)
                     .putLong("last_attempt_at", attemptedAt)
                     .commit()
-                Log.e(TAG, "Exact alarm access unavailable; saved schedules=${schedules.size}")
+                Log.e(TAG, "Exact alarm access unavailable; saved schedules=$savedScheduleCount")
                 return
             }
 
@@ -109,7 +110,7 @@ class BootReceiver : BroadcastReceiver() {
                 .putLong("last_attempt_at", attemptedAt)
                 .commit()
 
-            Log.i(TAG, "Restore finished: event=$action saved=${schedules.size}, " +
+            Log.i(TAG, "Restore finished: event=$action saved=$savedScheduleCount, " +
                 "scheduled=$scheduled, skipped=$skipped, failed=${failures.size}")
         } catch (error: Exception) {
             Log.e(TAG, "Boot recovery failed for event=$action", error)
