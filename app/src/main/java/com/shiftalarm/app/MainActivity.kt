@@ -230,6 +230,7 @@ class MainActivity : Activity() {
         content.animate().cancel()
         content.alpha = 1f
         content.translationY = 0f
+        content.translationX = 0f
         content.removeAllViews()
         content.background = android.graphics.drawable.ColorDrawable(backgroundColor)
         refreshPatternContext(selectedDate)
@@ -604,7 +605,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(dp(5), dp(4), dp(5), dp(3))
-                background = rounded(
+                background = rippleBackground(
                     if (selected) accent else Color.TRANSPARENT, 14
                 )
                 isClickable = true
@@ -1221,10 +1222,12 @@ class MainActivity : Activity() {
         // Animate only deliberate tab changes; routine redraws remain visually stationary.
         content.animate().cancel()
         content.translationY = 0f
-        content.alpha = 0.90f
+        content.translationX = dp(7).toFloat()
+        content.alpha = 0.94f
         content.animate()
             .alpha(1f)
-            .setDuration(190)
+            .translationX(0f)
+            .setDuration(230)
             .setInterpolator(android.view.animation.DecelerateInterpolator())
             .start()
     }
@@ -1252,7 +1255,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = rounded(color, 12)
+            background = rippleBackground(color, 12)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             minHeight = dp(54)
             isClickable = true
@@ -1265,6 +1268,13 @@ class MainActivity : Activity() {
             setColor(color)
             cornerRadius = dp(radius).toFloat()
         }
+
+    private fun rippleBackground(color: Int, radius: Int): android.graphics.drawable.Drawable =
+        android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(Color.argb(38, 255, 255, 255)),
+            rounded(color, radius),
+            rounded(Color.WHITE, radius)
+        )
 
     private fun addSpace(height: Int) { content.addView(spaceView(height)) }
     private fun addSpaceTo(parent: LinearLayout, height: Int) { parent.addView(spaceView(height)) }
