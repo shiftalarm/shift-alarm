@@ -611,7 +611,8 @@ class MainActivity : Activity() {
         return when (code) {
             "SF", "SO" -> Color.rgb(48, 132, 190)
             "PF", "PO" -> Color.rgb(37, 153, 121)
-            "MF", "MO" -> Color.rgb(132, 94, 190)
+            "MF", "MO", "MF1", "MO1", "MF2", "MO2" -> Color.rgb(132, 94, 190)
+            "PSF", "PSO" -> Color.rgb(48, 132, 190)
             "R" -> Color.rgb(190, 137, 55)
             else -> if (darkMode) Color.rgb(31, 46, 67) else Color.rgb(226, 233, 241)
         }
