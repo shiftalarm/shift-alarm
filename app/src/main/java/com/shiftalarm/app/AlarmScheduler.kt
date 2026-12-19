@@ -9,7 +9,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-class AlarmScheduler(context: Context) {
+class AlarmScheduler(context: Context, private val pattern: ShiftPattern = ShiftPattern.ONE) {
     private val appContext = context.applicationContext
     private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
@@ -21,6 +21,7 @@ class AlarmScheduler(context: Context) {
         const val EXTRA_REMINDER = "reminder_minutes"
         const val EXTRA_ALARM_TIME = "alarm_time"
         const val EXTRA_ALARM_TYPE = "alarm_type"
+        const val EXTRA_PATTERN_ID = "pattern_id"
         const val ALARM_TYPE_START = "START"
         const val ALARM_TYPE_END = "END"
         const val ATTENDANCE_REMINDER_MINUTES = 30
@@ -32,10 +33,10 @@ class AlarmScheduler(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) alarmManager.canScheduleExactAlarms() else true
 
     fun scheduleShift(date: LocalDate, shiftCode: String) {
-        val shift = ShiftDefinitions.find(shiftCode) ?: throw IllegalArgumentException("Kode shift tidak dikenal")
+        val shift = ShiftDefinitions.find(shiftCode, pattern) ?: throw IllegalArgumentException("Kode shift tidak dikenal")
         cancelScheduledAlarms(date, shift.code)
 
-        val preferences = AlarmPreferences(appContext)
+        val preferences = AlarmPreferences(appContext, pattern)
         val startTime = preferences.getStartAlarmTime(date, shift.startTime)
         val endTime = preferences.getEndAlarmTime(date, shift.endTime)
         val start = LocalDateTime.of(date, startTime)
@@ -66,10 +67,11 @@ class AlarmScheduler(context: Context) {
     ) {
         if (!canScheduleExactAlarms()) throw SecurityException("Izin alarm tepat belum diberikan")
         val triggerMillis = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val requestCode = when {
-            reminderMinutes > 0 -> "$date-$shiftCode-$reminderMinutes".hashCode()
-            alarmType == ALARM_TYPE_END -> "$date-$shiftCode-END".hashCode()
-            else -> "$date-$shiftCode-0".hashCode()
+        // A shared instant identity prevents duplicate alarms at shift boundaries.
+        val requestCode = if (reminderMinutes > 0) {
+            "$date-$shiftCode-$reminderMinutes-${pattern.id}".hashCode()
+        } else {
+            "SHIFT-BOUNDARY-$triggerMillis".hashCode()
         }
         val intent = Intent(appContext, AlarmReceiver::class.java).apply {
             action = ACTION_ALARM
@@ -78,6 +80,7 @@ class AlarmScheduler(context: Context) {
             putExtra(EXTRA_REMINDER, reminderMinutes)
             putExtra(EXTRA_ALARM_TIME, alarmTime)
             putExtra(EXTRA_ALARM_TYPE, alarmType)
+            putExtra(EXTRA_PATTERN_ID, pattern.id)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             appContext, requestCode, intent,
@@ -177,5 +180,5 @@ class AlarmScheduler(context: Context) {
     }
 
     private fun snoozeRequestCode(shiftCode: String, date: LocalDate, alarmType: String): Int =
-        "$date-$shiftCode-SNOOZE-$alarmType".hashCode()
+        "$date-$shiftCode-SNOOZE-$alarmType-${pattern.id}".hashCode()
 }
