@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static regression checks for Shift Alarm reboot recovery wiring."""
+"""Static regression checks for Shift Alarm alarm recovery and schedule patterns."""
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -61,19 +61,22 @@ checks = {
     "Pola 2 midnight boundary is represented": 'LocalTime.MIDNIGHT, 1' in definition_source and 'LocalTime.MIDNIGHT, LocalTime.of(8, 0)' in definition_source,
     "Pola 2 schedule storage is separate": '"shift_schedule_pattern_2"' in store_source,
     "Pola 2 custom times are separate": '"alarm_time_2_$date"' in prefs_source and '"alarm_end_time_2_$date"' in prefs_source,
-    "date-range pattern assignment is implemented": "fun setRange(" in assignment_source and "fun getPattern(date: LocalDate)" in assignment_source,
-    "pattern settings live in Profile": "openPatternRangeDialog" in main_source and 'POLA JADWAL DINAS' in main_source,
-    "calendar reads the pattern assigned to each date": "patternAssignments.getPattern(date)" in main_source,
-    "combined summary labels each pattern": "activeScheduleEntries()" in main_source and "entry.pattern.title" in main_source,
+    "individual date pattern assignment is implemented": "fun setDate(date: LocalDate" in assignment_source and "fun getDateOverrides(month: YearMonth)" in assignment_source and "fun getPattern(date: LocalDate)" in assignment_source,
+    "monthly default preserves date overrides": "fun setMonthDefault(" in assignment_source and "preferences.getString(dateKey(date), null)" in assignment_source,
+    "pattern settings remain in Profile": '"POLA JADWAL DINAS"' in main_source and '"ATUR POLA PER TANGGAL"' in main_source,
+    "profile saves individual date pattern": "patternAssignments.setDate(patternDate" in main_source,
+    "calendar reads pattern assigned to each date": "patternAssignments.getPattern(date)" in main_source,
+    "calendar displays date and shift code without pattern label": 'text = if (code == null) "$day" else "$day\\n$code"' in main_source and "Pola 1" not in main_source.split("private fun renderCalendar()", 1)[1].split("private fun ", 1)[0],
+    "monthly summary combines patterns and groups by shift code": "activeScheduleEntries()" in main_source and "schedules.groupingBy { it.code }.eachCount()" in main_source,
     "boot restores schedules according to date assignments": "assignments.getPattern(date) != pattern" in boot_source,
-    "midnight duplicate delivery is filtered": '"last_trigger_at"' in receiver_source and 'triggerAt' in receiver_source,
+    "midnight duplicate delivery is filtered": '"last_trigger_at"' in receiver_source and "triggerAt" in receiver_source,
     "confirmed original launcher artwork is included": icon_asset.is_file() and icon_asset.stat().st_size > 10000,
-    "adaptive and round icons use the inset original artwork": '@drawable/shift_alarm_launcher_inset' in icon_source and '@drawable/shift_alarm_launcher_inset' in icon_round_source,
+    "adaptive and round icons use the inset original artwork": "@drawable/shift_alarm_launcher_inset" in icon_source and "@drawable/shift_alarm_launcher_inset" in icon_round_source,
     "launcher artwork is scaled down": 'android:insetLeft="16dp"' in icon_scale_source and 'android:insetRight="16dp"' in icon_scale_source,
-    "launcher background remains white": '#FFFFFF' in (root / "app/src/main/res/values/ic_launcher_background.xml").read_text(),
+    "launcher background remains white": "#FFFFFF" in (root / "app/src/main/res/values/ic_launcher_background.xml").read_text(),
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
     print(f"{'PASS' if passed else 'FAIL'}: {name}")
-assert not failed, "Reboot recovery static checks failed: " + "; ".join(failed)
-print("PASS: reboot recovery wiring checks")
+assert not failed, "Shift Alarm static checks failed: " + "; ".join(failed)
+print("PASS: Shift Alarm static regression checks")
