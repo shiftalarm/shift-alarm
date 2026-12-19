@@ -415,7 +415,8 @@ class MainActivity : Activity() {
                 row.addView(detail)
                 row.setOnClickListener {
                     selectedDate = entry.date
-                    patternDate = entry.date
+                    editingPattern = null
+                    refreshPatternContext(entry.date)
                     displayedMonth = YearMonth.from(entry.date)
                     patternMonth = displayedMonth
                     currentTab = "home"
