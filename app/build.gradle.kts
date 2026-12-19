@@ -12,12 +12,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Preserve the installed release identity so this build upgrades it.
+        // Keep the package identity of the installed 1.2.3 release.
         applicationId = "com.shiftalarm.app2"
         minSdk = 30
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.2.3"
+        versionCode = 11
+        versionName = "1.2.4"
     }
 
     signingConfigs {
