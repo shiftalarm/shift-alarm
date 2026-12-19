@@ -35,6 +35,9 @@ class MainActivity : Activity() {
     private lateinit var patternAssignments: PatternAssignmentStore
     private var activePattern = ShiftPattern.ONE
     private var patternMonth = YearMonth.now()
+    private var patternDate = LocalDate.now()
+    private var summaryMonth = YearMonth.now()
+    private var cachedActiveEntries: List<ScheduleEntry>? = null
     private lateinit var scheduler: AlarmScheduler
     private lateinit var alarmPreferences: AlarmPreferences
     private lateinit var content: LinearLayout
@@ -189,12 +192,19 @@ class MainActivity : Activity() {
         alarmPreferences = AlarmPreferences(this, activePattern)
     }
 
-    private fun activeScheduleEntries(): List<ScheduleEntry> =
-        ShiftPattern.values().flatMap { pattern ->
+    private fun invalidateScheduleCache() {
+        cachedActiveEntries = null
+    }
+
+    private fun activeScheduleEntries(): List<ScheduleEntry> {
+        cachedActiveEntries?.let { return it }
+        return ShiftPattern.values().flatMap { pattern ->
             ShiftScheduleStore(this, pattern).getAllShifts().mapNotNull { (date, code) ->
                 if (patternAssignments.getPattern(date) == pattern) ScheduleEntry(date, code, pattern) else null
             }
         }.sortedWith(compareBy<ScheduleEntry>({ it.date }, { it.pattern.id }))
+            .also { cachedActiveEntries = it }
+    }
 
     private fun rescheduleFutureShifts() {
         val today = LocalDate.now()
@@ -219,8 +229,8 @@ class MainActivity : Activity() {
 
     private fun renderDashboard() {
         content.animate().cancel()
-        content.alpha = 0f
-        content.translationY = dp(7).toFloat()
+        content.alpha = 1f
+        content.translationY = 0f
         content.removeAllViews()
         content.background = android.graphics.drawable.ColorDrawable(backgroundColor)
         refreshPatternContext(selectedDate)
@@ -350,29 +360,43 @@ class MainActivity : Activity() {
         val header = card()
         header.addView(label(tr("RINGKASAN JADWAL", "SCHEDULE SUMMARY"), 12f, accent, true))
         addSpaceTo(header, 8)
-        header.addView(label(tr("Rekap seluruh jadwal aktif dari Pola 1 dan Pola 2.", "Combined overview of active schedules from Pattern 1 and Pattern 2."), 14f, primaryText, true))
+        header.addView(label(tr("Rekap seluruh kode shift dalam satu bulan, termasuk dari Pola 1 dan Pola 2.", "Monthly summary combines shift codes from Pattern 1 and Pattern 2."), 13f, primaryText, true))
         content.addView(header)
-        addSpace(14)
+        addSpace(12)
 
-        val schedules = activeScheduleEntries()
+        val monthCard = card()
+        val monthRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        monthRow.addView(actionButton("‹", accent) {
+            summaryMonth = summaryMonth.minusMonths(1)
+            renderDashboard()
+        }, LinearLayout.LayoutParams(dp(42), dp(38)))
+        monthRow.addView(label(summaryMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale())), 15f, primaryText, true).apply {
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        monthRow.addView(actionButton("›", accent) {
+            summaryMonth = summaryMonth.plusMonths(1)
+            renderDashboard()
+        }, LinearLayout.LayoutParams(dp(42), dp(38)))
+        monthCard.addView(monthRow)
+        content.addView(monthCard)
+        addSpace(12)
+
+        val schedules = activeScheduleEntries().filter { YearMonth.from(it.date) == summaryMonth }
         val summaryCard = card()
-        summaryCard.addView(label(tr("TOTAL JADWAL", "TOTAL SCHEDULES"), 11f, accent, true))
+        summaryCard.addView(label(tr("TOTAL JADWAL BULAN INI", "MONTHLY TOTAL"), 11f, accent, true))
         addSpaceTo(summaryCard, 6)
-        summaryCard.addView(label(schedules.size.toString() + if (language == "en") " saved dates" else " jadwal aktif", 15f, primaryText, true))
+        summaryCard.addView(label(schedules.size.toString() + if (language == "en") " scheduled days" else " hari terjadwal", 15f, primaryText, true))
         addSpaceTo(summaryCard, 12)
         if (schedules.isEmpty()) {
-            summaryCard.addView(label(tr("Belum ada jadwal. Tambahkan jadwal melalui halaman Home.", "No schedules yet. Add one from the Home page."), 13f, secondaryText, false))
+            summaryCard.addView(label(tr("Belum ada jadwal pada bulan ini.", "No schedules for this month."), 13f, secondaryText, false))
         } else {
-            summaryCard.addView(label(tr("REKAP PER POLA DAN JENIS SHIFT", "SHIFTS BY PATTERN AND TYPE"), 10f, secondaryText, true))
+            summaryCard.addView(label(tr("REKAP KODE SHIFT", "SHIFT CODE TOTALS"), 10f, secondaryText, true))
             addSpaceTo(summaryCard, 5)
-            schedules.groupBy { it.pattern }.toList().sortedBy { it.first.id }.forEach { (pattern, entries) ->
-                summaryCard.addView(label(pattern.title, 12f, accent, true))
-                entries.groupingBy { it.code }.eachCount().toSortedMap().forEach { (code, count) ->
-                    summaryCard.addView(label("  $code   •   $count " + if (language == "en") "days" else "hari", 12f, primaryText, false))
-                }
+            schedules.groupingBy { it.code }.eachCount().toSortedMap().forEach { (code, count) ->
+                summaryCard.addView(label("$code   •   $count " + if (language == "en") "days" else "hari", 12f, primaryText, false))
             }
             addSpaceTo(summaryCard, 12)
-            summaryCard.addView(label(tr("DAFTAR JADWAL", "SCHEDULE LIST"), 10f, secondaryText, true))
+            summaryCard.addView(label(tr("DAFTAR JADWAL BULAN INI", "THIS MONTH'S SCHEDULES"), 10f, secondaryText, true))
             schedules.forEach { entry ->
                 val shift = ShiftDefinitions.find(entry.code, entry.pattern)
                 val prefs = AlarmPreferences(this, entry.pattern)
@@ -386,11 +410,12 @@ class MainActivity : Activity() {
                 row.addView(label(entry.date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", currentLocale())), 12f, primaryText, true),
                     LinearLayout.LayoutParams(0, -2, 1f))
                 val detail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-                detail.addView(label("${entry.code}  •  ${entry.pattern.title}", 11f, accent, true))
+                detail.addView(label(entry.code, 11f, accent, true))
                 detail.addView(label("$startShown–$endShown", 10f, secondaryText, false))
                 row.addView(detail)
                 row.setOnClickListener {
                     selectedDate = entry.date
+                    patternDate = entry.date
                     displayedMonth = YearMonth.from(entry.date)
                     patternMonth = displayedMonth
                     currentTab = "home"
@@ -419,7 +444,7 @@ class MainActivity : Activity() {
         addProfileTile(appearanceGrid, if (darkMode) "◐" else "◑",
             if (darkMode) tr("MODE TERANG", "LIGHT MODE") else tr("MODE GELAP", "DARK MODE"), accent) { toggleAppearanceMode() }
         addProfileTile(appearanceGrid, "◈", tr("WARNA TEMA", "THEME COLOR"), accent) { openThemeSettings() }
-        addProfileTile(appearanceGrid, "▧", tr("Wallpaper bawaan", "Built-in wallpaper"), secondaryText) { openWallpaperSettings() }
+        addProfileTile(appearanceGrid, "▧", tr("WALLPAPER BAWAAN", "BUILT-IN WALLPAPER"), secondaryText) { openWallpaperSettings() }
         appearance.addView(appearanceGrid)
         content.addView(appearance)
         addSpace(8)
@@ -509,17 +534,19 @@ class MainActivity : Activity() {
         val patternMonthRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         patternMonthRow.addView(actionButton("‹", accent) {
             patternMonth = patternMonth.minusMonths(1)
+            patternDate = patternMonth.atDay(patternDate.dayOfMonth.coerceAtMost(patternMonth.lengthOfMonth()))
             renderDashboard()
         }, LinearLayout.LayoutParams(dp(42), dp(38)))
         patternMonthRow.addView(label(patternMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale())), 13f, primaryText, true).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(0, -2, 1f))
         patternMonthRow.addView(actionButton("›", accent) {
             patternMonth = patternMonth.plusMonths(1)
+            patternDate = patternMonth.atDay(patternDate.dayOfMonth.coerceAtMost(patternMonth.lengthOfMonth()))
             renderDashboard()
         }, LinearLayout.LayoutParams(dp(42), dp(38)))
         patternCard.addView(patternMonthRow)
         addSpaceTo(patternCard, 7)
-        patternCard.addView(label(tr("Pola dasar bulan", "Default pattern for month"), 10f, secondaryText, true))
+        patternCard.addView(label(tr("Pola default bulan (untuk tanggal yang belum diatur)", "Monthly default (for dates not individually assigned)"), 10f, secondaryText, true))
         val defaultPatternSpinner = Spinner(this)
         defaultPatternSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, ShiftPattern.values().map { it.title }).also {
             it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -527,84 +554,55 @@ class MainActivity : Activity() {
         defaultPatternSpinner.setSelection(patternAssignments.getMonthDefault(patternMonth).ordinal)
         patternCard.addView(defaultPatternSpinner, LinearLayout.LayoutParams(-1, dp(42)))
         addSpaceTo(patternCard, 6)
-        patternCard.addView(actionButton(tr("SIMPAN POLA DASAR BULAN", "SAVE MONTH DEFAULT"), Color.rgb(61, 91, 125)) {
+        patternCard.addView(actionButton(tr("SIMPAN POLA DEFAULT BULAN", "SAVE MONTH DEFAULT"), Color.rgb(61, 91, 125)) {
             patternAssignments.setMonthDefault(patternMonth, ShiftPattern.values()[defaultPatternSpinner.selectedItemPosition])
+            invalidateScheduleCache()
+            rescheduleFutureShifts()
+            renderDashboard()
+        })
+        addSpaceTo(patternCard, 10)
+        patternCard.addView(label(tr("ATUR POLA PER TANGGAL", "ASSIGN PATTERN BY DATE"), 10f, accent, true))
+        val dateButton = actionButton(patternDate.format(DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", currentLocale())), Color.rgb(61, 91, 125)) {
+            DatePickerDialog(this, { _, year, monthIndex, day ->
+                patternDate = LocalDate.of(year, monthIndex + 1, day)
+                renderDashboard()
+            }, patternDate.year, patternDate.monthValue - 1, patternDate.dayOfMonth).apply {
+                datePicker.minDate = patternMonth.atDay(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                datePicker.maxDate = patternMonth.atEndOfMonth().atTime(23, 59).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            }.show()
+        }
+        patternCard.addView(dateButton)
+        addSpaceTo(patternCard, 6)
+        val datePatternSpinner = Spinner(this)
+        datePatternSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, ShiftPattern.values().map { it.title }).also {
+            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        datePatternSpinner.setSelection(patternAssignments.getPattern(patternDate).ordinal)
+        patternCard.addView(datePatternSpinner, LinearLayout.LayoutParams(-1, dp(42)))
+        addSpaceTo(patternCard, 6)
+        patternCard.addView(actionButton(tr("SIMPAN POLA TANGGAL INI", "SAVE PATTERN FOR THIS DATE"), accent) {
+            patternAssignments.setDate(patternDate, ShiftPattern.values()[datePatternSpinner.selectedItemPosition])
+            invalidateScheduleCache()
             rescheduleFutureShifts()
             renderDashboard()
         })
         addSpaceTo(patternCard, 8)
-        patternCard.addView(actionButton(tr("ATUR RENTANG TANGGAL", "SET DATE RANGE"), accent) {
-            openPatternRangeDialog(patternMonth)
-        })
-        addSpaceTo(patternCard, 7)
-        patternCard.addView(label(tr("Pembagian pola bulan ini", "Pattern allocation this month"), 10f, secondaryText, true))
-        val segmentText = patternAssignments.getSegments(patternMonth).joinToString("\n") { segment ->
-            "${segment.startDay}–${segment.endDay}: ${segment.pattern.title}"
+        patternCard.addView(label(tr("PENGATURAN KHUSUS BULAN INI", "INDIVIDUAL DATE ASSIGNMENTS"), 10f, secondaryText, true))
+        val overrides = patternAssignments.getDateOverrides(patternMonth)
+        val overrideText = if (overrides.isEmpty()) {
+            tr("Belum ada pengaturan khusus. Semua tanggal mengikuti pola default bulan.", "No individual assignments. Dates follow the monthly default.")
+        } else {
+            overrides.entries.sortedBy { it.key }.joinToString("\n") { (date, pattern) ->
+                "${date.format(DateTimeFormatter.ofPattern("dd MMM", currentLocale()))}  •  ${pattern.title}"
+            }
         }
-        patternCard.addView(label(segmentText, 11f, primaryText, false))
+        patternCard.addView(label(overrideText, 11f, primaryText, false))
         content.addView(patternCard)
 
         val version = label("VERSI APK  •  Shift Alarm v${BuildConfig.VERSION_NAME}", 9f, secondaryText, true).apply { gravity = Gravity.CENTER }
         content.addView(version, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
         content.addView(label("© 2026 mahendradba", 9f, secondaryText, false).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
-    }
-
-    private fun openPatternRangeDialog(month: YearMonth) {
-        var fromDate = month.atDay(1)
-        var toDate = month.atEndOfMonth()
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(4))
-        }
-        val fromButton = actionButton("", Color.rgb(61, 91, 125)) {}
-        val toButton = actionButton("", Color.rgb(61, 91, 125)) {}
-        fun updateDateButtons() {
-            fromButton.text = tr("DARI: ", "FROM: ") + fromDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy", currentLocale()))
-            toButton.text = tr("SAMPAI: ", "TO: ") + toDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy", currentLocale()))
-        }
-        fun showDatePicker(initial: LocalDate, onSelected: (LocalDate) -> Unit) {
-            DatePickerDialog(this, { _, year, monthIndex, day ->
-                onSelected(LocalDate.of(year, monthIndex + 1, day))
-                updateDateButtons()
-            }, initial.year, initial.monthValue - 1, initial.dayOfMonth).apply {
-                datePicker.minDate = month.atDay(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                datePicker.maxDate = month.atEndOfMonth().atTime(23, 59).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-            }.show()
-        }
-        fromButton.setOnClickListener { showDatePicker(fromDate) { fromDate = it } }
-        toButton.setOnClickListener { showDatePicker(toDate) { toDate = it } }
-        updateDateButtons()
-        layout.addView(fromButton)
-        addSpaceTo(layout, 7)
-        layout.addView(toButton)
-        addSpaceTo(layout, 10)
-        layout.addView(label(tr("Gunakan pola", "Use pattern"), 11f, secondaryText, true))
-        val patternSpinner = Spinner(this)
-        patternSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, ShiftPattern.values().map { it.title }).also {
-            it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        patternSpinner.setSelection(ShiftPattern.ONE.ordinal)
-        layout.addView(patternSpinner, LinearLayout.LayoutParams(-1, dp(42)))
-        val dialog = android.app.AlertDialog.Builder(this)
-            .setTitle(tr("Atur Rentang Pola Jadwal", "Set Schedule Pattern Range"))
-            .setView(layout)
-            .setPositiveButton(tr("Simpan", "Save"), null)
-            .setNegativeButton(tr("Batal", "Cancel"), null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (fromDate.isAfter(toDate)) {
-                    Toast.makeText(this, tr("Tanggal awal tidak boleh melewati tanggal akhir.", "Start date must not be after end date."), Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
-                }
-                patternAssignments.setRange(fromDate, toDate, ShiftPattern.values()[patternSpinner.selectedItemPosition])
-                rescheduleFutureShifts()
-                dialog.dismiss()
-                renderDashboard()
-            }
-        }
-        dialog.show()
     }
 
     private fun addProfileTile(grid: GridLayout, symbol: String, title: String, tileColor: Int, action: () -> Unit) {
@@ -725,8 +723,8 @@ class MainActivity : Activity() {
             val isSelected = date == selectedDate
             val isToday = date == LocalDate.now()
             val cell = TextView(this).apply {
-                text = if (code == null) "$day\nP${datePattern.id}" else "$day\n$code\nP${datePattern.id}"
-                textSize = if (code == null) 10f else 8.5f
+                text = if (code == null) "$day" else "$day\n$code"
+                textSize = if (code == null) 10f else 9f
                 setTextColor(if (isSelected) Color.WHITE else if (code != null) Color.WHITE else primaryText)
                 gravity = Gravity.CENTER
                 typeface = if (isSelected || isToday || code != null) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
@@ -813,6 +811,7 @@ class MainActivity : Activity() {
         try {
             if (oldCode != null) scheduler.cancelShift(selectedDate, oldCode)
             store.setShift(selectedDate, shift.code)
+            invalidateScheduleCache()
             if (scheduler.canScheduleExactAlarms()) {
                 rescheduleFutureShifts()
                 Toast.makeText(this, tr("Jadwal ${shift.code} • ${activePattern.title} tersimpan dan alarm dijadwalkan.", "Schedule ${shift.code} • ${activePattern.title} saved and alarms scheduled."), Toast.LENGTH_SHORT).show()
@@ -834,6 +833,7 @@ class MainActivity : Activity() {
         }
         scheduler.cancelShift(selectedDate, oldCode)
         store.removeShift(selectedDate)
+        invalidateScheduleCache()
         alarmPreferences.clearAlarmTime(selectedDate)
         rescheduleFutureShifts()
         Toast.makeText(this, tr("Jadwal berhasil dihapus.", "Schedule deleted."), Toast.LENGTH_SHORT).show()
@@ -1174,16 +1174,15 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::content.isInitialized && ::store.isInitialized && ::scheduler.isInitialized) {
-            rescheduleFutureShifts()
+            invalidateScheduleCache()
             renderDashboard()
         }
     }
 
     private fun animateContentIn() {
-        content.animate().alpha(1f).translationY(0f)
-            .setDuration(260)
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
-            .start()
+        content.animate().cancel()
+        content.alpha = 1f
+        content.translationY = 0f
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
