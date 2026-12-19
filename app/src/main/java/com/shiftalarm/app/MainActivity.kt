@@ -610,10 +610,28 @@ class MainActivity : Activity() {
                 )
                 isClickable = true
                 isFocusable = true
-                setOnClickListener {
+                setOnClickListener { clickedView ->
                     if (currentTab != key) {
-                        currentTab = key
-                        renderDashboard(animateTransition = true)
+                        // A restrained press-and-release scale: visible feedback without a sharp bounce.
+                        clickedView.animate().cancel()
+                        clickedView.animate()
+                            .scaleX(0.96f)
+                            .scaleY(0.96f)
+                            .setDuration(110)
+                            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+                            .withEndAction {
+                                clickedView.animate()
+                                    .scaleX(1f)
+                                    .scaleY(1f)
+                                    .setDuration(180)
+                                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                                    .withEndAction {
+                                        currentTab = key
+                                        renderDashboard(animateTransition = true)
+                                    }
+                                    .start()
+                            }
+                            .start()
                     }
                 }
             }
