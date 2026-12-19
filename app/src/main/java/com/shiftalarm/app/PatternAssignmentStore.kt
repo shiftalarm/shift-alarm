@@ -21,6 +21,22 @@ class PatternAssignmentStore(context: Context) {
         ShiftPattern.fromId(preferences.getString(monthKey(month), null)
             ?: preferences.getString(KEY_DEFAULT_PATTERN, ShiftPattern.ONE.id))
 
+    fun setDate(date: LocalDate, pattern: ShiftPattern) {
+        check(preferences.edit().putString(dateKey(date), pattern.id).commit()) {
+            "Gagal menyimpan pola untuk tanggal tersebut."
+        }
+    }
+
+    fun getDateOverrides(month: YearMonth): Map<LocalDate, ShiftPattern> =
+        preferences.all.mapNotNull { (key, value) ->
+            if (!key.startsWith("date_")) return@mapNotNull null
+            val date = runCatching { LocalDate.parse(key.removePrefix("date_")) }.getOrNull()
+                ?: return@mapNotNull null
+            if (YearMonth.from(date) != month) return@mapNotNull null
+            val id = value as? String ?: return@mapNotNull null
+            date to ShiftPattern.fromId(id)
+        }.toMap()
+
     fun setMonthDefault(month: YearMonth, pattern: ShiftPattern) {
         check(preferences.edit().putString(monthKey(month), pattern.id).commit())
     }
