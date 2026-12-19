@@ -788,7 +788,7 @@ class MainActivity : Activity() {
             val shift = ShiftDefinitions.find(upcoming.code, upcoming.pattern)
             val prefs = AlarmPreferences(this, upcoming.pattern)
             val startTime = shift?.let { prefs.getStartAlarmTime(upcoming.date, it.startTime) }?.toString() ?: "--:--"
-            "${upcoming.code}  •  ${upcoming.pattern.title}  •  ${upcoming.date.format(DateTimeFormatter.ofPattern("dd MMMM yyyy", currentLocale()))}\n${tr("Mulai", "Starts")} $startTime"
+            "${upcoming.code}  •  ${upcoming.date.format(DateTimeFormatter.ofPattern("dd MMMM yyyy", currentLocale()))}\n${tr("Mulai", "Starts")} $startTime"
         }
     }
 
