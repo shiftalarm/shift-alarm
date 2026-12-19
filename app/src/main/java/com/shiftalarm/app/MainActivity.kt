@@ -702,17 +702,25 @@ class MainActivity : Activity() {
         val exactOk = scheduler.canScheduleExactAlarms()
         val fullScreenOk = canUseFullScreenAlarm()
         exactAlarmStatusText.text = if (exactOk) {
-            tr("● Izin alarm tepat: aktif", "● Exact alarm permission: granted")
+            tr("Izin alarm tepat: aktif", "Exact alarm permission: granted")
         } else {
-            tr("● Izin alarm tepat: belum aktif", "● Exact alarm permission: not granted")
+            tr("Izin alarm tepat: belum aktif", "Exact alarm permission: not granted")
         }
-        exactAlarmStatusText.setTextColor(if (exactOk) Color.rgb(46, 190, 126) else Color.rgb(239, 83, 80))
-        fullScreenStatusText.text = if (fullScreenOk) {
-            tr("● Izin layar penuh: diberikan", "● Full-screen permission: granted")
+        exactAlarmStatusText.setTextColor(primaryText)
+        val fullScreenMessage = if (fullScreenOk) {
+            tr("●  Izin tampilan alarm layar penuh: diizinkan", "●  Full-screen alarm display: allowed")
         } else {
-            tr("● Izin layar penuh: belum diberikan", "● Full-screen permission: not granted")
+            tr("●  Izin tampilan alarm layar penuh: belum diizinkan", "●  Full-screen alarm display: not allowed")
         }
-        fullScreenStatusText.setTextColor(if (fullScreenOk) Color.rgb(46, 190, 126) else Color.rgb(239, 83, 80))
+        fullScreenStatusText.text = android.text.SpannableString(fullScreenMessage).apply {
+            setSpan(
+                android.text.style.ForegroundColorSpan(
+                    if (fullScreenOk) Color.rgb(46, 190, 126) else Color.rgb(239, 83, 80)
+                ),
+                0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        fullScreenStatusText.setTextColor(primaryText)
     }
 
     private fun openAlarmTimePicker(alarmType: String) {
