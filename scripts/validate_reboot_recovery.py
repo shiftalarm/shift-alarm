@@ -35,6 +35,8 @@ scheduler_source = (base / "AlarmScheduler.kt").read_text()
 store_source = (base / "ShiftScheduleStore.kt").read_text()
 prefs_source = (base / "AlarmPreferences.kt").read_text()
 receiver_source = (base / "AlarmReceiver.kt").read_text()
+definition_source = (base / "ShiftDefinition.kt").read_text()
+main_source = (base / "MainActivity.kt").read_text()
 gradle_source = (root / "app/build.gradle.kts").read_text()
 
 checks = {
@@ -48,6 +50,14 @@ checks = {
     "alarm receiver starts foreground alarm service": "startForegroundService(serviceIntent)" in receiver_source,
     "existing package ID is preserved": 'applicationId = "com.shiftalarm.app2"' in gradle_source,
     "Android 11+ compatibility is preserved": "minSdk = 30" in gradle_source,
+    "both Pola 1 and Pola 2 are defined": 'ONE("1", "Pola 1")' in definition_source and 'TWO("2", "Pola 2")' in definition_source,
+    "Pola 1 original shift definitions remain": 'ShiftDefinition("SF", LocalTime.of(12, 0), LocalTime.of(20, 30))' in definition_source and 'ShiftDefinition("R", LocalTime.of(6, 30), LocalTime.of(16, 0))' in definition_source,
+    "Pola 2 shift definitions are present": all(code in definition_source for code in ['"PSF"', '"PSO"', '"MF1"', '"MO1"', '"MF2"', '"MO2"']),
+    "Pola 2 midnight boundary is represented": 'LocalTime.MIDNIGHT, 1' in definition_source and 'LocalTime.MIDNIGHT, LocalTime.of(8, 0)' in definition_source,
+    "Pola 2 schedule storage is separate": '"shift_schedule_pattern_2"' in store_source,
+    "Pola 2 custom times are separate": '"alarm_time_2_$date"' in prefs_source and '"alarm_end_time_2_$date"' in prefs_source,
+    "dashboard exposes Pola 1 and Pola 2": 'listOf(ShiftPattern.ONE, ShiftPattern.TWO)' in main_source,
+    "midnight duplicate delivery is filtered": '"last_trigger_at"' in receiver_source and 'triggerAt' in receiver_source,
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
