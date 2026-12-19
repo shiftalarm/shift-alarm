@@ -98,6 +98,7 @@ class AlarmScheduler(context: Context, private val pattern: ShiftPattern = Shift
             putExtra(EXTRA_ALARM_TIME, alarmTime)
             putExtra(EXTRA_ALARM_TYPE, alarmType)
             putExtra(EXTRA_PATTERN_ID, pattern.id)
+            putExtra(EXTRA_TRIGGER_AT, triggerMillis)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             appContext, requestCode, intent,
