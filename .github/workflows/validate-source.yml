@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - 'fix/v1.2.3-reboot-from-1.2.2'
+      - 'feature/pola-a-b-logo-midnight'
   workflow_dispatch:
 
 permissions:
