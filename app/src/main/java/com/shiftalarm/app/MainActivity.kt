@@ -46,7 +46,6 @@ class MainActivity : Activity() {
     private lateinit var calendarGrid: GridLayout
     private lateinit var selectedDateLabel: TextView
     private lateinit var shiftSpinner: Spinner
-    private lateinit var statusText: TextView
     private lateinit var upcomingText: TextView
     private lateinit var scheduleSummary: TextView
 
@@ -348,10 +347,7 @@ class MainActivity : Activity() {
         addSpaceTo(editor, 8)
         editor.addView(actionButton(tr("HAPUS JADWAL TANGGAL INI", "DELETE THIS DATE"), Color.rgb(190, 75, 87)) { removeSchedule() })
         addSpaceTo(editor, 12)
-        statusText = label("", 12f, secondaryText, false)
-        editor.addView(statusText)
         content.addView(editor)
-        refreshStatus()
         addBottomNavigation()
         animateContentIn()
     }
@@ -516,23 +512,6 @@ class MainActivity : Activity() {
         val permissionColor = if (exactAllowed && fullScreenAllowed && notificationsAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78)
         addProfileTile(alarmGrid, "◷", tr("IZIN ALARM", "ALARM PERMISSIONS"), permissionColor) { openAlarmPermissions() }
         alarmCard.addView(alarmGrid)
-        alarmCard.addView(label(
-            tr("● Alarm tepat: " + if (exactAllowed) "Diizinkan" else "Belum diizinkan",
-               "● Exact alarm: " + if (exactAllowed) "Allowed" else "Not allowed"),
-            10f, if (exactAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78), true
-        ))
-        addSpaceTo(alarmCard, 3)
-        alarmCard.addView(label(
-            tr("● Layar penuh saat layar mati/terkunci: " + if (fullScreenAllowed) "Siap" else "Belum siap",
-               "● Full screen while screen is off/locked: " + if (fullScreenAllowed) "Ready" else "Not ready"),
-            10f, if (fullScreenAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78), true
-        ))
-        addSpaceTo(alarmCard, 3)
-        alarmCard.addView(label(
-            tr("● Notifikasi alarm: " + if (notificationsAllowed) "Aktif" else "Tidak aktif",
-               "● Alarm notifications: " + if (notificationsAllowed) "Enabled" else "Disabled"),
-            10f, if (notificationsAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78), true
-        ))
         content.addView(alarmCard)
         addSpace(8)
 
@@ -810,7 +789,11 @@ class MainActivity : Activity() {
             }
             renderDashboard()
         } catch (e: Exception) {
-            statusText.text = tr("Jadwal tersimpan, tetapi penjadwalan alarm gagal: ${e.message}", "Schedule saved, but alarm scheduling failed: ${e.message}")
+            Toast.makeText(
+                this,
+                tr("Jadwal tersimpan, tetapi penjadwalan alarm gagal: ${e.message}", "Schedule saved, but alarm scheduling failed: ${e.message}"),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -848,19 +831,6 @@ class MainActivity : Activity() {
 
     private fun fullScreenAlarmReady(): Boolean =
         canUseFullScreenAlarm() && notificationPermissionReady()
-
-    private fun refreshStatus() {
-        val exactOk = scheduler.canScheduleExactAlarms()
-        val fullScreenOk = fullScreenAlarmReady()
-        val notificationsOk = notificationPermissionReady()
-        val green = Color.rgb(43, 145, 119)
-        val red = Color.rgb(196, 67, 78)
-        statusText.text = tr(
-            "● Izin alarm tepat: ${if (exactOk) "Aktif" else "Belum aktif"}\n● Layar penuh saat layar mati/terkunci: ${if (fullScreenOk) "Siap" else "Belum siap — periksa izin dan notifikasi"}\n● Notifikasi alarm: ${if (notificationsOk) "Aktif" else "Tidak aktif"}\n\nCatatan: Saat HP sedang digunakan, Android dapat menampilkan alarm sebagai notifikasi pop-up, bukan mengambil alih layar.",
-            "● Exact alarm permission: ${if (exactOk) "Granted" else "Missing"}\n● Full screen while screen is off/locked: ${if (fullScreenOk) "Ready" else "Not ready — check permission and notifications"}\n● Alarm notifications: ${if (notificationsOk) "Enabled" else "Disabled"}\n\nNote: While the phone is in use, Android may show the alarm as a heads-up notification instead of taking over the screen."
-        )
-        statusText.setTextColor(if (exactOk && fullScreenOk && notificationsOk) green else red)
-    }
 
     private fun openAlarmTimePicker(alarmType: String) {
         refreshPatternContext(selectedDate)
