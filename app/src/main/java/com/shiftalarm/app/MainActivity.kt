@@ -442,7 +442,7 @@ class MainActivity : Activity() {
         addProfileTile(appearanceGrid, if (darkMode) "◐" else "◑",
             if (darkMode) tr("MODE TERANG", "LIGHT MODE") else tr("MODE GELAP", "DARK MODE"), accent) { toggleAppearanceMode() }
         addProfileTile(appearanceGrid, "◈", tr("WARNA TEMA", "THEME COLOR"), accent) { openThemeSettings() }
-        addProfileTile(appearanceGrid, "▧", tr("WALLPAPER BAWAAN", "BUILT-IN WALLPAPER"), secondaryText, 9.5f) { openWallpaperSettings() }
+        addProfileTile(appearanceGrid, "▧", tr("WALLPAPER", "WALLPAPER"), secondaryText, 9.5f) { openWallpaperSettings() }
         appearance.addView(appearanceGrid)
         content.addView(appearance)
         addSpace(8)
@@ -1240,13 +1240,13 @@ class MainActivity : Activity() {
         // Animate only deliberate tab changes; routine redraws remain visually stationary.
         content.animate().cancel()
         content.translationY = 0f
-        content.translationX = dp(7).toFloat()
-        content.alpha = 0.94f
+        content.translationX = dp(4).toFloat()
+        content.alpha = 0.96f
         content.animate()
             .alpha(1f)
             .translationX(0f)
-            .setDuration(230)
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .setDuration(155)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
             .start()
     }
 
