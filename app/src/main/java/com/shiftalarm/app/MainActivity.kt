@@ -565,6 +565,7 @@ class MainActivity : Activity() {
         addSpaceTo(patternCard, 8)
         patternCard.addView(actionButton(tr("GUNAKAN POLA INI", "USE THIS PATTERN"), accent) {
             val chosenPattern = ShiftPattern.values()[monthPatternSpinner.selectedItemPosition]
+            patternAssignments.setMonthDefault(patternMonth, chosenPattern)
             editingPattern = chosenPattern
             if (YearMonth.from(selectedDate) != patternMonth) {
                 selectedDate = patternMonth.atDay(1)
