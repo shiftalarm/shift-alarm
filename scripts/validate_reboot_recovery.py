@@ -37,6 +37,9 @@ prefs_source = (base / "AlarmPreferences.kt").read_text()
 receiver_source = (base / "AlarmReceiver.kt").read_text()
 definition_source = (base / "ShiftDefinition.kt").read_text()
 main_source = (base / "MainActivity.kt").read_text()
+icon_source = (root / "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml").read_text()
+icon_round_source = (root / "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml").read_text()
+icon_asset = root / "app/src/main/res/drawable-nodpi/shift_alarm_launcher.webp"
 gradle_source = (root / "app/build.gradle.kts").read_text()
 
 checks = {
@@ -58,6 +61,9 @@ checks = {
     "Pola 2 custom times are separate": '"alarm_time_2_$date"' in prefs_source and '"alarm_end_time_2_$date"' in prefs_source,
     "dashboard exposes Pola 1 and Pola 2": 'listOf(ShiftPattern.ONE, ShiftPattern.TWO)' in main_source,
     "midnight duplicate delivery is filtered": '"last_trigger_at"' in receiver_source and 'triggerAt' in receiver_source,
+    "confirmed original launcher artwork is included": icon_asset.is_file() and icon_asset.stat().st_size > 10000,
+    "adaptive and round icons use the same artwork": '@drawable/shift_alarm_launcher' in icon_source and '@drawable/shift_alarm_launcher' in icon_round_source,
+    "launcher background remains white": '"#FFFFFF"' in (root / "app/src/main/res/values/ic_launcher_background.xml").read_text(),
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
