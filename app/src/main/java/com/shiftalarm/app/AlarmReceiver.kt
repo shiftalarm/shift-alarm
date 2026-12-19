@@ -22,6 +22,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val alarmType = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TYPE)
             ?: AlarmScheduler.ALARM_TYPE_START
         val isSnooze = intent.action == AlarmScheduler.ACTION_SNOOZE
+        val patternId = intent.getStringExtra(AlarmScheduler.EXTRA_PATTERN_ID) ?: ShiftPattern.ONE.id
         val reminderMinutes = intent.getIntExtra(AlarmScheduler.EXTRA_REMINDER, 0)
 
         if (!isSnooze && alarmType == AlarmScheduler.ALARM_TYPE_START &&
@@ -37,6 +38,7 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(AlarmScheduler.EXTRA_REMINDER, 0)
             putExtra(AlarmScheduler.EXTRA_ALARM_TIME, intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TIME))
             putExtra(AlarmScheduler.EXTRA_ALARM_TYPE, alarmType)
+            putExtra(AlarmScheduler.EXTRA_PATTERN_ID, patternId)
         }
 
         try {
