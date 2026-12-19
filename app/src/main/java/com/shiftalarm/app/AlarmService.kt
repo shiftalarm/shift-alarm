@@ -124,7 +124,11 @@ class AlarmService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("SHIFT ALARM")
-            .setContentText(if (alarmType == AlarmScheduler.ALARM_TYPE_END) "Waktunya selesai dinas $shiftCode" else "Waktunya mulai dinas $shiftCode")
+            .setContentText(when (alarmType) {
+                AlarmScheduler.ALARM_TYPE_TRANSITION -> "Pergantian dinas $shiftCode"
+                AlarmScheduler.ALARM_TYPE_END -> "Waktunya selesai dinas $shiftCode"
+                else -> "Waktunya mulai dinas $shiftCode"
+            })
             .setCategory(Notification.CATEGORY_ALARM)
             .setPriority(Notification.PRIORITY_MAX)
             .setOngoing(true).setAutoCancel(false).setVisibility(Notification.VISIBILITY_PUBLIC)
