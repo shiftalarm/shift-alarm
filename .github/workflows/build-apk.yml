@@ -63,7 +63,7 @@ jobs:
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           AAPT="$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.shiftalarm.app2' versionCode='10' versionName='1.2.3'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.shiftalarm.app' versionCode='10' versionName='1.2.3'"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
 
       - name: Upload signed Shift Alarm APK
