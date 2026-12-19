@@ -93,7 +93,11 @@ class AlarmScreenActivity : Activity() {
         root.addView(brand, matchWrap())
 
         val status = TextView(this).apply {
-            text = if (alarmType == AlarmScheduler.ALARM_TYPE_END) "ALARM SELESAI AKTIF" else "ALARM MULAI DINAS AKTIF"
+            text = when (alarmType) {
+                AlarmScheduler.ALARM_TYPE_TRANSITION -> "ALARM PERGANTIAN DINAS AKTIF"
+                AlarmScheduler.ALARM_TYPE_END -> "ALARM SELESAI AKTIF"
+                else -> "ALARM MULAI DINAS AKTIF"
+            }
             textSize = 12f
             letterSpacing = 0.16f
             setTextColor(muted)
@@ -119,7 +123,11 @@ class AlarmScreenActivity : Activity() {
         root.addView(clock, matchWrap())
 
         val shiftTitle = TextView(this).apply {
-            text = if (alarmType == AlarmScheduler.ALARM_TYPE_END) "Waktunya Selesai Dinas $shiftCode" else "Waktunya Mulai Dinas $shiftCode"
+            text = when (alarmType) {
+                AlarmScheduler.ALARM_TYPE_TRANSITION -> "Pergantian Dinas ${shiftCode.replace("+", " → ")}"
+                AlarmScheduler.ALARM_TYPE_END -> "Waktunya Selesai Dinas $shiftCode"
+                else -> "Waktunya Mulai Dinas $shiftCode"
+            }
             textSize = 25f
             setTextColor(white)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -137,7 +145,11 @@ class AlarmScreenActivity : Activity() {
         root.addView(dateLabel, matchWrap())
 
         val ringing = TextView(this).apply {
-            text = if (alarmType == AlarmScheduler.ALARM_TYPE_END) "Waktunya selesai bertugas" else "Alarm sedang berbunyi"
+            text = when (alarmType) {
+                AlarmScheduler.ALARM_TYPE_TRANSITION -> "Selesai shift pertama dan mulai shift berikutnya"
+                AlarmScheduler.ALARM_TYPE_END -> "Waktunya selesai bertugas"
+                else -> "Alarm sedang berbunyi"
+            }
             textSize = 14f
             setTextColor(cyan)
             gravity = Gravity.CENTER
