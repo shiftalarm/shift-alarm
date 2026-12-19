@@ -79,3 +79,4 @@ jobs:
 
 
 # build trigger
+# package identity and regression checks synchronized
