@@ -510,8 +510,8 @@ class MainActivity : Activity() {
         addProfileTile(alarmGrid, "♫", tr("SUARA ALARM", "ALARM SOUND"), accent) { openSoundSettings() }
         addProfileTile(alarmGrid, "♬", tr("PENGINGAT ABSEN", "ATTENDANCE REMINDER"), Color.rgb(61, 132, 145)) { openAttendanceReminderSettings() }
         val exactAllowed = scheduler.canScheduleExactAlarms()
-        val fullScreenAllowed = canUseFullScreenAlarm()
         val notificationsAllowed = notificationPermissionReady()
+        val fullScreenAllowed = fullScreenAlarmReady()
         val permissionColor = if (exactAllowed && fullScreenAllowed && notificationsAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78)
         addProfileTile(alarmGrid, "◷", tr("IZIN ALARM", "ALARM PERMISSIONS"), permissionColor) { openAlarmPermissions() }
         alarmCard.addView(alarmGrid)
@@ -557,14 +557,13 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(42), dp(38)))
         patternCard.addView(patternMonthRow)
         addSpaceTo(patternCard, 8)
-        patternCard.addView(label(tr("Pilih pola yang akan digunakan saat mengatur jadwal bulan ini.", "Choose the pattern to use when editing this month's schedule."), 11f, secondaryText, false))
+        patternCard.addView(label(tr("Pilih pola aktif untuk mengatur shift pada tanggal di kalender.", "Choose the active pattern for editing calendar dates."), 11f, secondaryText, false))
         addSpaceTo(patternCard, 6)
-        val monthPatternSpinner = createPatternSpinner(patternAssignments.getMonthDefault(patternMonth))
+        val monthPatternSpinner = createPatternSpinner(editingPattern ?: patternAssignments.getMonthDefault(patternMonth))
         patternCard.addView(monthPatternSpinner, LinearLayout.LayoutParams(-1, dp(44)))
         addSpaceTo(patternCard, 8)
         patternCard.addView(actionButton(tr("GUNAKAN POLA INI", "USE THIS PATTERN"), accent) {
             val chosenPattern = ShiftPattern.values()[monthPatternSpinner.selectedItemPosition]
-            patternAssignments.setMonthDefault(patternMonth, chosenPattern)
             editingPattern = chosenPattern
             if (YearMonth.from(selectedDate) != patternMonth) {
                 selectedDate = patternMonth.atDay(1)
@@ -573,13 +572,13 @@ class MainActivity : Activity() {
             invalidateScheduleCache()
             refreshPatternContext(selectedDate)
             Toast.makeText(this, tr(
-                "${chosenPattern.title} dipilih. Pilih tanggal di kalender, atur shift, lalu simpan.",
-                "${chosenPattern.title} selected. Choose a calendar date, set its shift, and save."
+                "${chosenPattern.title} aktif untuk pengeditan. Pilih tanggal di kalender, atur shift, lalu simpan.",
+                "${chosenPattern.title} is active for editing. Choose a calendar date, set its shift, and save."
             ), Toast.LENGTH_LONG).show()
             renderDashboard()
         })
         addSpaceTo(patternCard, 7)
-        patternCard.addView(label(tr("Untuk berganti pola pada tanggal tertentu, pilih pola di sini lalu simpan shift pada tanggal tersebut di kalender. Tanggal lain tidak berubah.", "To change a specific date's pattern, choose it here and save that date's shift in the calendar. Other dates remain unchanged."), 10f, secondaryText, false))
+        patternCard.addView(label(tr("Untuk mengganti pola pada tanggal tertentu, pilih Pola 1 atau 2 di sini, lalu simpan shift pada tanggal itu. Pola tanggal lain tetap.", "To switch a specific date, choose Pattern 1 or 2 here, then save that date's shift. Other dates stay unchanged."), 10f, secondaryText, false))
         content.addView(patternCard)
 
         val version = label("VERSI APK  •  Shift Alarm v${BuildConfig.VERSION_NAME}", 9f, secondaryText, true).apply { gravity = Gravity.CENTER }
@@ -840,20 +839,23 @@ class MainActivity : Activity() {
         ) return false
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = manager.getNotificationChannel(AlarmService.CHANNEL_ID)
-            if (channel != null && channel.importance == android.app.NotificationManager.IMPORTANCE_NONE) return false
+            if (channel != null && channel.importance < android.app.NotificationManager.IMPORTANCE_HIGH) return false
         }
         return true
     }
 
+    private fun fullScreenAlarmReady(): Boolean =
+        canUseFullScreenAlarm() && notificationPermissionReady()
+
     private fun refreshStatus() {
         val exactOk = scheduler.canScheduleExactAlarms()
-        val fullScreenOk = canUseFullScreenAlarm()
+        val fullScreenOk = fullScreenAlarmReady()
         val notificationsOk = notificationPermissionReady()
         val green = Color.rgb(43, 145, 119)
         val red = Color.rgb(196, 67, 78)
         statusText.text = tr(
-            "● Alarm tepat: ${if (exactOk) "Izin aktif" else "Izin belum aktif"}\n● Layar penuh: ${if (fullScreenOk) "Izin aktif" else "Izin belum aktif"}\n● Notifikasi alarm: ${if (notificationsOk) "Aktif" else "Tidak aktif"}",
-            "● Exact alarm: ${if (exactOk) "Permission granted" else "Permission missing"}\n● Full screen: ${if (fullScreenOk) "Permission granted" else "Permission missing"}\n● Alarm notifications: ${if (notificationsOk) "Enabled" else "Disabled"}"
+            "● Izin alarm tepat: ${if (exactOk) "Aktif" else "Belum aktif"}\n● Tampilan layar penuh: ${if (fullScreenOk) "Siap" else "Belum siap — periksa izin, notifikasi, dan kanal alarm"}\n● Notifikasi alarm: ${if (notificationsOk) "Aktif" else "Tidak aktif"}",
+            "● Exact alarm permission: ${if (exactOk) "Granted" else "Missing"}\n● Full-screen presentation: ${if (fullScreenOk) "Ready" else "Not ready — check permission, notifications, and alarm channel"}\n● Alarm notifications: ${if (notificationsOk) "Enabled" else "Disabled"}"
         )
         statusText.setTextColor(if (exactOk && fullScreenOk && notificationsOk) green else red)
     }
