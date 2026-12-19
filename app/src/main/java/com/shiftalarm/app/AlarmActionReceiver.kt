@@ -21,11 +21,12 @@ class AlarmActionReceiver : BroadcastReceiver() {
             return
         }
 
-        val scheduler = AlarmScheduler(context)
+        val pattern = ShiftPattern.fromId(intent.getStringExtra(AlarmScheduler.EXTRA_PATTERN_ID))
+        val scheduler = AlarmScheduler(context, pattern)
         val alarmType = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TYPE)
             ?: AlarmScheduler.ALARM_TYPE_START
         val alarmTime = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TIME)
-            ?: ShiftDefinitions.find(shiftCode)?.let {
+            ?: ShiftDefinitions.find(shiftCode, pattern)?.let {
                 if (alarmType == AlarmScheduler.ALARM_TYPE_END) it.endTime.toString() else it.startTime.toString()
             } ?: "00:00"
         when (intent.action) {
