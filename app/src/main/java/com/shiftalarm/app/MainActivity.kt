@@ -194,22 +194,22 @@ class MainActivity : Activity() {
         renderDashboard()
     }
 
-    private fun renderDashboard() {
+    private fun renderDashboard(animateTransition: Boolean = false) {
         content.animate().cancel()
-        content.alpha = 0f
-        content.translationY = dp(7).toFloat()
+        content.alpha = if (animateTransition) 0f else 1f
+        content.translationY = 0f
         content.removeAllViews()
         content.background = android.graphics.drawable.ColorDrawable(backgroundColor)
         if (currentTab == "summary") {
             renderSummaryScreen()
             addBottomNavigation()
-            animateContentIn()
+            animateContentIn(animateTransition)
             return
         }
         if (currentTab == "profile") {
             renderProfileScreen()
             addBottomNavigation()
-            animateContentIn()
+            animateContentIn(animateTransition)
             return
         }
 
@@ -335,7 +335,7 @@ class MainActivity : Activity() {
         content.addView(editor)
         refreshStatus()
         addBottomNavigation()
-        animateContentIn()
+        animateContentIn(animateTransition)
     }
 
     private fun renderSummaryScreen() {
@@ -543,13 +543,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(9), dp(6), dp(7), dp(6)); background = rounded(cardColor, 12)
             isClickable = true; isFocusable = true
-            setOnClickListener {
-                animate().scaleX(0.97f).scaleY(0.97f).alpha(0.88f).setDuration(65)
-                    .withEndAction {
-                        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(115).start()
-                        action()
-                    }.start()
-            }
+            setOnClickListener { action() }
         }
         tile.addView(label(symbol, 22f, tileColor, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(27), dp(32)))
         tile.addView(label(title, 10.5f, primaryText, true).apply { gravity = Gravity.CENTER_VERTICAL },
@@ -580,11 +574,8 @@ class MainActivity : Activity() {
                 isFocusable = true
                 setOnClickListener {
                     if (currentTab != key) {
-                        animate().scaleX(0.96f).scaleY(0.96f).setDuration(65)
-                            .withEndAction {
-                                currentTab = key
-                                renderDashboard()
-                            }.start()
+                        currentTab = key
+                        renderDashboard(animateTransition = true)
                     }
                 }
             }
@@ -610,12 +601,6 @@ class MainActivity : Activity() {
             item.addView(indicator, LinearLayout.LayoutParams(dp(if (selected) 24 else 8), dp(3)).apply {
                 topMargin = dp(2)
             })
-            if (selected) {
-                item.alpha = 0f
-                item.scaleY = 0.92f
-                item.animate().alpha(1f).scaleY(1f).setDuration(220)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-            }
             bottomNavigation.addView(
                 item,
                 LinearLayout.LayoutParams(0, dp(50), 1f).apply {
@@ -1083,9 +1068,16 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun animateContentIn() {
-        content.animate().alpha(1f).translationY(0f)
-            .setDuration(260)
+    private fun animateContentIn(animateTransition: Boolean) {
+        content.animate().cancel()
+        content.translationY = 0f
+        if (!animateTransition) {
+            content.alpha = 1f
+            return
+        }
+        content.alpha = 0f
+        content.animate().alpha(1f)
+            .setDuration(190)
             .setInterpolator(android.view.animation.DecelerateInterpolator())
             .start()
     }
@@ -1118,13 +1110,7 @@ class MainActivity : Activity() {
             minHeight = dp(54)
             isClickable = true
             isFocusable = true
-            setOnClickListener {
-                animate().scaleX(0.97f).scaleY(0.97f).alpha(0.9f).setDuration(65)
-                    .withEndAction {
-                        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(115).start()
-                        action()
-                    }.start()
-            }
+            setOnClickListener { action() }
         }
 
     private fun rounded(color: Int, radius: Int): GradientDrawable =
