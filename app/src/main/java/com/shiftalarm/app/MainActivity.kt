@@ -176,11 +176,6 @@ class MainActivity : Activity() {
     private fun changePattern(pattern: ShiftPattern) {
         val previousPattern = activePattern
         if (previousPattern == pattern) return
-        val previousStore = ShiftScheduleStore(this, previousPattern)
-        val previousScheduler = AlarmScheduler(this, previousPattern)
-        previousStore.getAllShifts().forEach { (date, code) ->
-            previousScheduler.cancelShift(date, code)
-        }
         activePattern = pattern
         getSharedPreferences("shift_alarm_pattern", MODE_PRIVATE).edit()
             .putString("active_pattern", pattern.id).apply()
@@ -370,6 +365,93 @@ class MainActivity : Activity() {
         content.addView(header)
         addSpace(12)
 
+        val summaryCard = card()
+        summaryCard.addView(label(tr("RINGKASAN JADWAL", "SCHEDULE SUMMARY"), 11f, accent, true))
+        addSpaceTo(summaryCard, 6)
+        summaryCard.addView(label("${filtered.size} " + tr("hari dinas terjadwal", "scheduled duty days"), 16f, primaryText, true))
+        addSpaceTo(summaryCard, 9)
+        ShiftPattern.entries.forEach { pattern ->
+            val rows = filtered.filter { it.first == pattern }
+            summaryCard.addView(label("${pattern.title}  •  ${rows.size} " + tr("hari", "days"), 12f, primaryText, true))
+            rows.groupingBy { it.third }.eachCount().toSortedMap().forEach { (code, count) ->
+                summaryCard.addView(label("   $code  •  $count " + tr("hari", "days"), 11f, secondaryText, false))
+            }
+        }
+        content.addView(summaryCard)
+        addSpace(10)
+
+        val attendanceCard = card()
+        attendanceCard.addView(label(tr("REKAP ABSEN", "ATTENDANCE RECAP"), 11f, accent, true))
+        addSpaceTo(attendanceCard, 5)
+        attendanceCard.addView(label(tr("Jumlah hari dinas terjadwal berdasarkan pola dan kode shift. Ini bukan catatan check-in kehadiran aktual.", "Scheduled duty days by pattern and shift code. This is not a record of actual check-in attendance."), 11f, secondaryText, false))
+        addSpaceTo(attendanceCard, 8)
+        if (filtered.isEmpty()) {
+            attendanceCard.addView(label(tr("Tidak ada data pada periode ini.", "No data for this period."), 12f, secondaryText, false))
+        } else {
+            filtered.forEach { (pattern, date, code) ->
+                val shift = ShiftDefinitions.find(code, pattern)
+                val prefs = AlarmPreferences(this, pattern)
+                val start = shift?.let { prefs.getStartAlarmTime(date, it.startTime) }?.toString() ?: "--:--"
+                val end = shift?.let { prefs.getEndAlarmTime(date, it.endTime) }?.toString() ?: "--:--"
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(8), 0, dp(8))
+                }
+                row.addView(label(date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", currentLocale())), 11f, primaryText, true),
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(label(pattern.title, 10f, secondaryText, false))
+                row.addView(label("  $code  $start–$end", 10f, accent, true))
+                attendanceCard.addView(row)
+                attendanceCard.addView(View(this).apply {
+                    setBackgroundColor(if (darkMode) Color.rgb(43, 57, 76) else Color.rgb(229, 234, 241))
+                }, LinearLayout.LayoutParams(-1, dp(1)))
+            }
+        }
+        content.addView(attendanceCard)
+    }
+
+        val summaryCard = card()
+        summaryCard.addView(label(tr("TOTAL JADWAL", "TOTAL SCHEDULES"), 11f, accent, true))
+        addSpaceTo(summaryCard, 6)
+        summaryCard.addView(label(schedules.size.toString() + if (language == "en") " saved dates" else " tanggal tersimpan", 15f, primaryText, true))
+        addSpaceTo(summaryCard, 12)
+        if (schedules.isEmpty()) {
+            summaryCard.addView(label(tr("Belum ada jadwal. Tambahkan jadwal melalui halaman Home.", "No schedules yet. Add one from the Home page."), 13f, secondaryText, false))
+        } else {
+            summaryCard.addView(label(tr("REKAP PER JENIS SHIFT", "SHIFTS BY TYPE"), 10f, secondaryText, true))
+            addSpaceTo(summaryCard, 5)
+            schedules.values.groupingBy { it }.eachCount().toSortedMap().forEach { (code, count) ->
+                summaryCard.addView(label("$code   •   $count " + if (language == "en") "days" else "hari", 13f, primaryText, false))
+            }
+            addSpaceTo(summaryCard, 12)
+            summaryCard.addView(label(tr("DAFTAR JADWAL", "SCHEDULE LIST"), 10f, secondaryText, true))
+            schedules.forEach { (date, code) ->
+                val shift = ShiftDefinitions.find(code, activePattern)
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(9), 0, dp(9))
+                }
+                val dateText = label(date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", currentLocale())), 13f, primaryText, true)
+                row.addView(dateText, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(label(code, 13f, accent, true))
+                val startShown = shift?.let { alarmPreferences.getStartAlarmTime(date, it.startTime) }?.toString() ?: "--:--"
+                val endShown = shift?.let { alarmPreferences.getEndAlarmTime(date, it.endTime) }?.toString() ?: "--:--"
+                row.addView(label("   $startShown–$endShown", 11f, secondaryText, false))
+                row.setOnClickListener {
+                    selectedDate = date
+                    displayedMonth = YearMonth.from(date)
+                    currentTab = "home"
+                    renderDashboard()
+                }
+                summaryCard.addView(row)
+                val line = View(this).apply { setBackgroundColor(if (darkMode) Color.rgb(43, 57, 76) else Color.rgb(229, 234, 241)) }
+                summaryCard.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
+            }
+        }
+        content.addView(summaryCard)
+    }
 
     private fun renderProfileScreen() {
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -606,24 +688,37 @@ class MainActivity : Activity() {
         }
         for (day in 1..displayedMonth.lengthOfMonth()) {
             val date = displayedMonth.atDay(day)
-            val code = store.getShift(date)
+            val patternOneCode = ShiftScheduleStore(this, ShiftPattern.ONE).getShift(date)
+            val patternTwoCode = ShiftScheduleStore(this, ShiftPattern.TWO).getShift(date)
+            val hasAnyShift = patternOneCode != null || patternTwoCode != null
             val isSelected = date == selectedDate
             val isToday = date == LocalDate.now()
+            val codeLines = buildList {
+                patternOneCode?.let { add("P1 $it") }
+                patternTwoCode?.let { add("P2 $it") }
+            }
             val cell = TextView(this).apply {
-                text = if (code == null) day.toString() else "$day\n$code"
-                textSize = if (code == null) 13f else 10f
-                setTextColor(if (isSelected) Color.WHITE else if (code != null) Color.WHITE else primaryText)
+                text = if (codeLines.isEmpty()) day.toString() else "$day\n${codeLines.joinToString(" · ")}"
+                textSize = if (codeLines.isEmpty()) 13f else 8.5f
+                setTextColor(if (isSelected || hasAnyShift) Color.WHITE else primaryText)
                 gravity = Gravity.CENTER
-                typeface = if (isSelected || isToday || code != null) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                background = rounded(if (isSelected) accent else shiftColor(code), 10)
-                setPadding(1, dp(3), 1, dp(3))
+                typeface = if (isSelected || isToday || hasAnyShift) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                val cellColor = when {
+                    isSelected -> accent
+                    patternOneCode != null && patternTwoCode != null -> Color.rgb(83, 104, 151)
+                    patternOneCode != null -> shiftColor(patternOneCode)
+                    patternTwoCode != null -> shiftColor(patternTwoCode)
+                    else -> shiftColor(null)
+                }
+                background = rounded(cellColor, 10)
+                setPadding(1, dp(2), 1, dp(2))
                 setOnClickListener {
                     selectedDate = date
                     renderDashboard()
                 }
             }
             calendarGrid.addView(cell, GridLayout.LayoutParams().apply {
-                width = 0; height = dp(44)
+                width = 0; height = dp(50)
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             })
