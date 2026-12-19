@@ -441,7 +441,7 @@ class MainActivity : Activity() {
         addProfileTile(appearanceGrid, if (darkMode) "◐" else "◑",
             if (darkMode) tr("MODE TERANG", "LIGHT MODE") else tr("MODE GELAP", "DARK MODE"), accent) { toggleAppearanceMode() }
         addProfileTile(appearanceGrid, "◈", tr("WARNA TEMA", "THEME COLOR"), accent) { openThemeSettings() }
-        addProfileTile(appearanceGrid, "▧", tr("WALLPAPER BAWAAN", "BUILT-IN WALLPAPER"), secondaryText, 8.5f) { openWallpaperSettings() }
+        addProfileTile(appearanceGrid, "▧", tr("WALLPAPER BAWAAN", "BUILT-IN WALLPAPER"), secondaryText, 9.5f) { openWallpaperSettings() }
         appearance.addView(appearanceGrid)
         content.addView(appearance)
         addSpace(8)
@@ -454,7 +454,7 @@ class MainActivity : Activity() {
         languageRow.addView(label(tr("Bahasa aplikasi", "App language"), 11f, primaryText, false),
             LinearLayout.LayoutParams(0, -2, 1f))
         val languageSpinner = Spinner(this)
-        val languageOptions = arrayOf("🇮🇩  Indonesia", "🇬🇧  English")
+        val languageOptions = arrayOf("Indonesia", "English")
         languageSpinner.adapter = object : ArrayAdapter<String>(
             this, android.R.layout.simple_spinner_item, languageOptions
         ) {
@@ -467,6 +467,8 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(9), dp(7), dp(9), dp(7))
                     minHeight = dp(38)
+                    setCompoundDrawablesRelative(flatFlagDrawable(if (position == 0) "ID" else "EN"), null, null, null)
+                    compoundDrawablePadding = dp(7)
                     if (dropdown) {
                         background = rounded(
                             if (position == languageSpinner.selectedItemPosition) {
@@ -574,9 +576,10 @@ class MainActivity : Activity() {
             setPadding(dp(9), dp(6), dp(7), dp(6)); background = rounded(cardColor, 12)
             isClickable = true; isFocusable = true
             setOnClickListener {
-                animate().scaleX(0.97f).scaleY(0.97f).alpha(0.88f).setDuration(65)
+                animate().scaleX(0.985f).scaleY(0.985f).alpha(0.94f).setDuration(40)
                     .withEndAction {
-                        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(115).start()
+                        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(75)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
                         action()
                     }.start()
             }
@@ -615,7 +618,7 @@ class MainActivity : Activity() {
                 isFocusable = true
                 setOnClickListener {
                     if (currentTab != key) {
-                        animate().scaleX(0.96f).scaleY(0.96f).setDuration(65)
+                        animate().scaleX(0.98f).scaleY(0.98f).setDuration(35)
                             .withEndAction {
                                 currentTab = key
                                 renderDashboard()
@@ -884,17 +887,17 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(10), dp(9), dp(10), dp(9))
                     background = rounded(if (index == accentIndex) {
-                        if (darkMode) Color.rgb(30, 48, 68) else Color.rgb(231, 240, 248)
-                    } else Color.TRANSPARENT, 12)
+                        if (darkMode) Color.rgb(42, 62, 84) else Color.rgb(231, 240, 248)
+                    } else cardColor, 12)
                     val swatch = View(this@MainActivity).apply {
                         background = rounded(accents[index], 24)
                         elevation = dp(2).toFloat()
                     }
                     addView(swatch, LinearLayout.LayoutParams(dp(30), dp(30)))
-                    addView(label(names[index], 13f, primaryText, index == accentIndex),
+                    addView(label(names[index], 13f, if (darkMode) Color.WHITE else primaryText, index == accentIndex),
                         LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(14) })
                     if (index == accentIndex) {
-                        addView(label("✓  AKTIF", 10f, accents[index], true))
+                        addView(label("✓  AKTIF", 10f, if (darkMode) Color.WHITE else accents[index], true))
                     }
                     setOnClickListener {
                         accentIndex = index
@@ -908,11 +911,17 @@ class MainActivity : Activity() {
         }
         renderChoices()
         dialog = android.app.AlertDialog.Builder(this)
-            .setTitle("Warna Tema")
-            .setView(ScrollView(this).apply { addView(rows) })
+            .setCustomTitle(label("Warna Tema", 18f, if (darkMode) Color.WHITE else primaryText, true).apply {
+                setPadding(dp(20), dp(14), dp(20), dp(8))
+            })
+            .setView(ScrollView(this).apply {
+                setBackgroundColor(cardColor)
+                addView(rows)
+            })
             .setNegativeButton("Tutup", null)
             .create()
         dialog.show()
+        dialog.window?.setBackgroundDrawable(rounded(cardColor, 18))
     }
 
     private fun openWallpaperSettings() {
@@ -1187,10 +1196,53 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun flatFlagDrawable(code: String): android.graphics.drawable.Drawable =
+        object : android.graphics.drawable.Drawable() {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun draw(canvas: android.graphics.Canvas) {
+                val b = bounds
+                val w = b.width().toFloat()
+                val h = b.height().toFloat()
+                if (code == "ID") {
+                    paint.color = Color.rgb(220, 45, 55)
+                    canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.top + h / 2f, paint)
+                    paint.color = Color.WHITE
+                    canvas.drawRect(b.left.toFloat(), b.top + h / 2f, b.right.toFloat(), b.bottom.toFloat(), paint)
+                } else {
+                    paint.color = Color.rgb(25, 48, 95)
+                    canvas.drawRect(b, paint)
+                    paint.color = Color.WHITE
+                    paint.strokeWidth = h * 0.27f
+                    canvas.drawLine(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), paint)
+                    canvas.drawLine(b.right.toFloat(), b.top.toFloat(), b.left.toFloat(), b.bottom.toFloat(), paint)
+                    paint.strokeWidth = h * 0.43f
+                    canvas.drawLine(b.centerX().toFloat(), b.top.toFloat(), b.centerX().toFloat(), b.bottom.toFloat(), paint)
+                    canvas.drawLine(b.left.toFloat(), b.centerY().toFloat(), b.right.toFloat(), b.centerY().toFloat(), paint)
+                    paint.color = Color.rgb(205, 45, 55)
+                    paint.strokeWidth = h * 0.13f
+                    canvas.drawLine(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), paint)
+                    canvas.drawLine(b.right.toFloat(), b.top.toFloat(), b.left.toFloat(), b.bottom.toFloat(), paint)
+                    paint.strokeWidth = h * 0.22f
+                    canvas.drawLine(b.centerX().toFloat(), b.top.toFloat(), b.centerX().toFloat(), b.bottom.toFloat(), paint)
+                    canvas.drawLine(b.left.toFloat(), b.centerY().toFloat(), b.right.toFloat(), b.centerY().toFloat(), paint)
+                }
+            }
+            override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+            override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter }
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+        }.apply { setBounds(0, 0, dp(24), dp(16)) }
+
     private fun animateContentIn() {
         content.animate().cancel()
-        content.alpha = 1f
-        content.translationY = 0f
+        content.alpha = 0.94f
+        content.translationY = dp(4).toFloat()
+        content.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(150)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
@@ -1222,9 +1274,10 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                animate().scaleX(0.97f).scaleY(0.97f).alpha(0.9f).setDuration(65)
+                animate().scaleX(0.985f).scaleY(0.985f).alpha(0.95f).setDuration(40)
                     .withEndAction {
-                        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(115).start()
+                        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(75)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
                         action()
                     }.start()
             }
