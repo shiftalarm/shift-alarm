@@ -23,6 +23,7 @@ class AlarmScreenActivity : Activity() {
     private var date: LocalDate = LocalDate.now()
     private var configuredAlarmTime: LocalTime? = null
     private var alarmType: String = AlarmScheduler.ALARM_TYPE_START
+    private var pattern: ShiftPattern = ShiftPattern.ONE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,6 +31,7 @@ class AlarmScreenActivity : Activity() {
         shiftCode = intent.getStringExtra(AlarmScheduler.EXTRA_SHIFT_CODE) ?: "Shift"
         configuredAlarmTime = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TIME)?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         alarmType = intent.getStringExtra(AlarmScheduler.EXTRA_ALARM_TYPE) ?: AlarmScheduler.ALARM_TYPE_START
+        pattern = ShiftPattern.fromId(intent.getStringExtra(AlarmScheduler.EXTRA_PATTERN_ID))
         date = try {
             LocalDate.parse(intent.getStringExtra(AlarmScheduler.EXTRA_DATE) ?: "")
         } catch (_: Exception) {
@@ -100,7 +102,7 @@ class AlarmScreenActivity : Activity() {
         }
         root.addView(status, matchWrap())
 
-        val shiftDefinition = ShiftDefinitions.find(shiftCode)
+        val shiftDefinition = ShiftDefinitions.find(shiftCode, pattern)
         val fallbackTime = if (alarmType == AlarmScheduler.ALARM_TYPE_END) {
             shiftDefinition?.endTime
         } else {
