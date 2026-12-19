@@ -39,6 +39,8 @@ class MainActivity : Activity() {
     private lateinit var selectedDateLabel: TextView
     private lateinit var shiftSpinner: Spinner
     private lateinit var statusText: TextView
+    private lateinit var exactAlarmStatusText: TextView
+    private lateinit var fullScreenStatusText: TextView
     private lateinit var upcomingText: TextView
     private lateinit var scheduleSummary: TextView
 
@@ -228,8 +230,11 @@ class MainActivity : Activity() {
         }
         permissionCard.addView(label(tr("STATUS IZIN ALARM LAYAR PENUH", "FULL-SCREEN ALARM PERMISSION"), 10f, secondaryText, true))
         addSpaceTo(permissionCard, 5)
-        statusText = label("", 13f, primaryText, true)
-        permissionCard.addView(statusText)
+        exactAlarmStatusText = label("", 12f, primaryText, true)
+        fullScreenStatusText = label("", 12f, primaryText, true)
+        permissionCard.addView(exactAlarmStatusText)
+        addSpaceTo(permissionCard, 4)
+        permissionCard.addView(fullScreenStatusText)
         content.addView(permissionCard)
         refreshStatus()
         addSpace(14)
@@ -517,7 +522,7 @@ class MainActivity : Activity() {
         languageRow.addView(label(tr("Bahasa aplikasi", "App language"), 11f, primaryText, false),
             LinearLayout.LayoutParams(0, -2, 1f))
         val languageSpinner = Spinner(this)
-        val languageOptions = arrayOf("🇮🇩  Bahasa Indonesia", "🇬🇧  English")
+        val languageOptions = arrayOf("🇮🇩  Indonesia", "🇬🇧  English")
         languageSpinner.adapter = object : ArrayAdapter<String>(
             this, android.R.layout.simple_spinner_item, languageOptions
         ) {
@@ -783,12 +788,18 @@ class MainActivity : Activity() {
     private fun refreshStatus() {
         val exactOk = scheduler.canScheduleExactAlarms()
         val fullScreenOk = canUseFullScreenAlarm()
-        statusText.text = when {
-            !exactOk -> tr("● Izin alarm tepat belum aktif.", "● Exact alarm permission is off.")
-            !fullScreenOk -> tr("● Izin layar penuh belum diberikan.", "● Full-screen alarm permission not granted.")
-            else -> tr("● Izin alarm layar penuh aktif.", "● Full-screen alarm permission granted.")
+        exactAlarmStatusText.text = if (exactOk) {
+            tr("● Izin alarm tepat: aktif", "● Exact alarm permission: granted")
+        } else {
+            tr("● Izin alarm tepat: belum aktif", "● Exact alarm permission: not granted")
         }
-        statusText.setTextColor(if (exactOk && fullScreenOk) Color.rgb(46, 190, 126) else Color.rgb(239, 83, 80))
+        exactAlarmStatusText.setTextColor(if (exactOk) Color.rgb(46, 190, 126) else Color.rgb(239, 83, 80))
+        fullScreenStatusText.text = if (fullScreenOk) {
+            tr("● Izin layar penuh: diberikan", "● Full-screen permission: granted")
+        } else {
+            tr("● Izin layar penuh: belum diberikan", "● Full-screen permission: not granted")
+        }
+        fullScreenStatusText.setTextColor(if (fullScreenOk) Color.rgb(46, 190, 126) else Color.rgb(239, 83, 80))
     }
 
     private fun openAlarmTimePicker(alarmType: String) {
