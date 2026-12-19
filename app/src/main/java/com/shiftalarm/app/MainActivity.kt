@@ -242,7 +242,7 @@ class MainActivity : Activity() {
         if (currentTab == "profile") {
             renderProfileScreen()
             addBottomNavigation()
-            animateContentIn()
+            if (animateTransition) animateContentIn()
             return
         }
 
@@ -575,14 +575,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(9), dp(6), dp(7), dp(6)); background = rounded(cardColor, 12)
             isClickable = true; isFocusable = true
-            setOnClickListener {
-                animate().scaleX(0.985f).scaleY(0.985f).alpha(0.94f).setDuration(40)
-                    .withEndAction {
-                        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(75)
-                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-                        action()
-                    }.start()
-            }
+            setOnClickListener { action() }
         }
         tile.addView(label(symbol, 22f, tileColor, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(27), dp(32)))
         tile.addView(label(title, titleSize, primaryText, true).apply {
