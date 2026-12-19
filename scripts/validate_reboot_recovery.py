@@ -51,7 +51,7 @@ checks = {
     "schedule store persists changes synchronously": ".commit()" in store_source,
     "active alarm state persists synchronously": ".commit()" in prefs_source and "setActiveAlarm(" in prefs_source,
     "alarm receiver starts foreground alarm service": "startForegroundService(serviceIntent)" in receiver_source,
-    "existing package ID is preserved": 'applicationId = "com.shiftalarm.app2"' in gradle_source,
+    "existing package ID is preserved": 'applicationId = "com.shiftalarm.app"' in gradle_source,
     "Android 11+ compatibility is preserved": "minSdk = 30" in gradle_source,
     "both Pola 1 and Pola 2 are defined": 'ONE("1", "Pola 1")' in definition_source and 'TWO("2", "Pola 2")' in definition_source,
     "Pola 1 original shift definitions remain": 'ShiftDefinition("SF", LocalTime.of(12, 0), LocalTime.of(20, 30))' in definition_source and 'ShiftDefinition("R", LocalTime.of(6, 30), LocalTime.of(16, 0))' in definition_source,
