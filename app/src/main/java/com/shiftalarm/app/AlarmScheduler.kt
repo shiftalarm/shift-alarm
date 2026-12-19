@@ -25,6 +25,7 @@ class AlarmScheduler(context: Context, private val pattern: ShiftPattern = Shift
         const val EXTRA_TRIGGER_AT = "trigger_at"
         const val ALARM_TYPE_START = "START"
         const val ALARM_TYPE_END = "END"
+        const val ALARM_TYPE_TRANSITION = "TRANSITION"
         const val ATTENDANCE_REMINDER_MINUTES = 30
         val REMINDER_MINUTES = listOf(ATTENDANCE_REMINDER_MINUTES, 0)
         private val LEGACY_REMINDER_MINUTES = listOf(60, 30, 15, 0)
