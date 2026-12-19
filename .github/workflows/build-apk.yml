@@ -6,6 +6,7 @@ on:
       - 'fix/v1.2.3-reboot-from-1.2.2'
       - 'feature/pola-a-b-logo-midnight'
       - 'fix/month-range-patterns-icon-fit'
+      - 'fix/daily-pattern-monthly-summary-performance'
     paths:
       - 'app/**'
       - '.github/workflows/build-apk.yml'
@@ -16,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    name: Build signed Shift Alarm 1.2.4
+    name: Build signed Shift Alarm 1.2.5
     runs-on: ubuntu-latest
 
     steps:
@@ -55,7 +56,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Shift-Alarm-v1.2.4.apk
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Shift-Alarm-v1.2.5.apk
 
       - name: Verify APK package, version, and signature
         run: |
@@ -63,13 +64,13 @@ jobs:
           BUILD_TOOLS="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           AAPT="$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.shiftalarm.app2' versionCode='11' versionName='1.2.4'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.shiftalarm.app2' versionCode='12' versionName='1.2.5'"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
 
       - name: Upload signed Shift Alarm APK
         uses: actions/upload-artifact@v4
         with:
-          name: Shift-Alarm-v1.2.4
+          name: Shift-Alarm-v1.2.5
           path: app/build/outputs/apk/release/Shift-Alarm-v1.2.4.apk
           if-no-files-found: error
 
