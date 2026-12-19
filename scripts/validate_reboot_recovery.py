@@ -63,7 +63,7 @@ checks = {
     "midnight duplicate delivery is filtered": '"last_trigger_at"' in receiver_source and 'triggerAt' in receiver_source,
     "confirmed original launcher artwork is included": icon_asset.is_file() and icon_asset.stat().st_size > 10000,
     "adaptive and round icons use the same artwork": '@drawable/shift_alarm_launcher' in icon_source and '@drawable/shift_alarm_launcher' in icon_round_source,
-    "launcher background remains white": '"#FFFFFF"' in (root / "app/src/main/res/values/ic_launcher_background.xml").read_text(),
+    "launcher background remains white": '#FFFFFF' in (root / "app/src/main/res/values/ic_launcher_background.xml").read_text(),
 }
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
