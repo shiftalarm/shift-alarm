@@ -5,8 +5,9 @@ import android.net.Uri
 import java.time.LocalDate
 import java.time.LocalTime
 
-class AlarmPreferences(context: Context) {
+class AlarmPreferences(context: Context, private val pattern: ShiftPattern = ShiftPattern.ONE) {
     private val prefs = context.getSharedPreferences("shift_alarm_settings", Context.MODE_PRIVATE)
+    private val patternSuffix = if (pattern == ShiftPattern.ONE) "" else "_pattern_2"
 
     // Keep the original key as the start-time key so existing per-date settings survive updates.
     fun getStartAlarmTime(date: LocalDate, defaultTime: LocalTime): LocalTime =
@@ -41,8 +42,8 @@ class AlarmPreferences(context: Context) {
         return runCatching { LocalTime.parse(raw) }.getOrDefault(defaultTime)
     }
 
-    private fun startTimeKey(date: LocalDate) = "alarm_time_$date"
-    private fun endTimeKey(date: LocalDate) = "alarm_end_time_$date"
+    private fun startTimeKey(date: LocalDate) = if (pattern == ShiftPattern.ONE) "alarm_time_$date" else "alarm_time_2_$date"
+    private fun endTimeKey(date: LocalDate) = if (pattern == ShiftPattern.ONE) "alarm_end_time_$date" else "alarm_end_time_2_$date"
 
     fun isAttendanceReminderEnabled(): Boolean = prefs.getBoolean(KEY_REMINDER_ENABLED, true)
 
@@ -91,7 +92,8 @@ class AlarmPreferences(context: Context) {
         val shiftCode: String,
         val date: String,
         val alarmTime: String,
-        val alarmType: String
+        val alarmType: String,
+        val patternId: String = ShiftPattern.ONE.id
     )
 
     fun setActiveAlarm(shiftCode: String, date: String, alarmTime: String, alarmType: String) {
@@ -101,6 +103,7 @@ class AlarmPreferences(context: Context) {
             .putString(KEY_ACTIVE_DATE, date)
             .putString(KEY_ACTIVE_TIME, alarmTime)
             .putString(KEY_ACTIVE_TYPE, alarmType)
+            .putString(KEY_ACTIVE_PATTERN, pattern.id)
             .commit()
     }
 
@@ -110,7 +113,7 @@ class AlarmPreferences(context: Context) {
         val date = prefs.getString(KEY_ACTIVE_DATE, null) ?: return null
         val time = prefs.getString(KEY_ACTIVE_TIME, null) ?: "00:00"
         val type = prefs.getString(KEY_ACTIVE_TYPE, null) ?: AlarmScheduler.ALARM_TYPE_START
-        return ActiveAlarm(shift, date, time, type)
+        return ActiveAlarm(shift, date, time, type, prefs.getString(KEY_ACTIVE_PATTERN, ShiftPattern.ONE.id) ?: ShiftPattern.ONE.id)
     }
 
     fun clearActiveAlarm() {
@@ -120,6 +123,7 @@ class AlarmPreferences(context: Context) {
             .remove(KEY_ACTIVE_DATE)
             .remove(KEY_ACTIVE_TIME)
             .remove(KEY_ACTIVE_TYPE)
+            .remove(KEY_ACTIVE_PATTERN)
             .commit()
     }
 
@@ -129,6 +133,7 @@ class AlarmPreferences(context: Context) {
         const val KEY_ACTIVE_DATE = "active_alarm_date"
         const val KEY_ACTIVE_TIME = "active_alarm_time"
         const val KEY_ACTIVE_TYPE = "active_alarm_type"
+        const val KEY_ACTIVE_PATTERN = "active_alarm_pattern"
         const val KEY_REMINDER_ENABLED = "attendance_reminder_enabled"
         const val KEY_REMINDER_TEXT = "attendance_reminder_text"
         const val DEFAULT_REMINDER_TEXT = "30 menit lagi waktunya mulai dinas. Pastikan Anda sudah siap."
