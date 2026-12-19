@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private var wallpaperIndex = 0
     private var currentTab = "home"
     private var language = "id"
+    private var summaryPeriod = "ALL"
 
     private val accents = listOf(
         Color.rgb(36, 190, 220),   // Ocean
@@ -211,26 +212,6 @@ class MainActivity : Activity() {
             return
         }
 
-        val patternCard = card()
-        patternCard.addView(label(tr("POLA JADWAL DINAS", "SHIFT SCHEDULE PATTERN"), 11f, primaryText, true))
-        addSpaceTo(patternCard, 8)
-        val patternChoices = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf(ShiftPattern.ONE, ShiftPattern.TWO).forEach { option ->
-            val selected = activePattern == option
-            patternChoices.addView(actionButton(option.title, if (selected) accent else Color.rgb(61, 91, 125)) {
-                if (activePattern != option) changePattern(option)
-            }, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                marginEnd = if (option == ShiftPattern.ONE) dp(6) else 0
-                marginStart = if (option == ShiftPattern.TWO) dp(6) else 0
-            })
-        }
-        patternCard.addView(patternChoices)
-        addSpaceTo(patternCard, 6)
-        val patternCodes = ShiftDefinitions.all(activePattern).joinToString("  •  ") { it.code }
-        patternCard.addView(label(tr("Kode shift: $patternCodes", "Shift codes: $patternCodes"), 11f, secondaryText, false))
-        content.addView(patternCard)
-        addSpace(12)
-
         val hero = card()
         hero.addView(label(tr("DASHBOARD", "DASHBOARD"), 11f, accent, true))
         addSpaceTo(hero, 8)
@@ -238,7 +219,20 @@ class MainActivity : Activity() {
         addSpaceTo(hero, 7)
         hero.addView(label(tr("Jadwal tersimpan otomatis mengaktifkan alarm mulai, alarm selesai, dan pengingat absen 30 menit sebelumnya.", "Saved schedules automatically activate start, end, and 30-minute attendance reminders."), 12f, secondaryText, false))
         content.addView(hero)
-        addSpace(16)
+        addSpace(10)
+
+        val permissionCard = card().apply {
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openAlarmPermissions() }
+        }
+        permissionCard.addView(label(tr("STATUS IZIN ALARM LAYAR PENUH", "FULL-SCREEN ALARM PERMISSION"), 10f, secondaryText, true))
+        addSpaceTo(permissionCard, 5)
+        statusText = label("", 13f, primaryText, true)
+        permissionCard.addView(statusText)
+        content.addView(permissionCard)
+        refreshStatus()
+        addSpace(14)
 
         val nextCard = card()
         nextCard.addView(label(tr("DINAS BERIKUTNYA", "UPCOMING SHIFT"), 11f, accent, true))
@@ -328,8 +322,6 @@ class MainActivity : Activity() {
         addSpaceTo(editor, 8)
         editor.addView(actionButton(tr("HAPUS JADWAL TANGGAL INI", "DELETE THIS DATE"), Color.rgb(190, 75, 87)) { removeSchedule() })
         addSpaceTo(editor, 12)
-        statusText = label("", 12f, secondaryText, false)
-        editor.addView(statusText)
         content.addView(editor)
         refreshStatus()
         addBottomNavigation()
@@ -337,14 +329,88 @@ class MainActivity : Activity() {
     }
 
     private fun renderSummaryScreen() {
-        val header = card()
-        header.addView(label(tr("RINGKASAN JADWAL", "SCHEDULE SUMMARY"), 12f, accent, true))
-        addSpaceTo(header, 8)
-        header.addView(label(tr("Rekap seluruh jadwal dinas yang tersimpan.", "Overview of all saved shifts."), 14f, primaryText, true))
-        content.addView(header)
-        addSpace(14)
+        val allSchedules = ShiftPattern.entries.flatMap { pattern ->
+            ShiftScheduleStore(this, pattern).getAllShifts().map { (date, code) -> Triple(pattern, date, code) }
+        }.sortedWith(compareBy<Triple<ShiftPattern, LocalDate, String>> { it.second }.thenBy { it.first.id })
+        val availableMonths = (allSchedules.map { YearMonth.from(it.second) } + YearMonth.now())
+            .distinct().sortedDescending()
+        if (summaryPeriod != "ALL" && availableMonths.none { it.toString() == summaryPeriod }) summaryPeriod = "ALL"
+        val filtered = if (summaryPeriod == "ALL") allSchedules else
+            allSchedules.filter { YearMonth.from(it.second).toString() == summaryPeriod }
 
-        val schedules = store.getAllShifts().toSortedMap()
+        val header = card()
+        header.addView(label(tr("RINGKASAN & REKAP ABSEN", "SUMMARY & ATTENDANCE RECAP"), 12f, accent, true))
+        addSpaceTo(header, 7)
+        header.addView(label(tr("Data Pola 1 dan Pola 2 ditampilkan dengan identitas masing-masing.", "Pattern 1 and Pattern 2 data remain separately identified."), 12f, primaryText, true))
+        addSpaceTo(header, 9)
+        val periodSpinner = Spinner(this)
+        val periodLabels = listOf(tr("Keseluruhan data", "All data")) + availableMonths.map {
+            it.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale()))
+        }
+        periodSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, periodLabels)
+        val selectedPeriodIndex = if (summaryPeriod == "ALL") 0 else
+            availableMonths.indexOfFirst { it.toString() == summaryPeriod }.let { if (it < 0) 0 else it + 1 }
+        periodSpinner.setSelection(selectedPeriodIndex)
+        periodSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val next = if (position == 0) "ALL" else availableMonths[position - 1].toString()
+                if (next != summaryPeriod) {
+                    summaryPeriod = next
+                    renderDashboard()
+                }
+            }
+        }
+        header.addView(periodSpinner, LinearLayout.LayoutParams(-1, dp(46)))
+        content.addView(header)
+        addSpace(12)
+
+        val summaryCard = card()
+        summaryCard.addView(label(tr("RINGKASAN JADWAL", "SCHEDULE SUMMARY"), 11f, accent, true))
+        addSpaceTo(summaryCard, 6)
+        summaryCard.addView(label("${filtered.size} " + tr("hari dinas terjadwal", "scheduled duty days"), 16f, primaryText, true))
+        addSpaceTo(summaryCard, 9)
+        ShiftPattern.entries.forEach { pattern ->
+            val rows = filtered.filter { it.first == pattern }
+            summaryCard.addView(label("${pattern.title}  •  ${rows.size} " + tr("hari", "days"), 12f, primaryText, true))
+            rows.groupingBy { it.third }.eachCount().toSortedMap().forEach { (code, count) ->
+                summaryCard.addView(label("   $code  •  $count " + tr("hari", "days"), 11f, secondaryText, false))
+            }
+        }
+        content.addView(summaryCard)
+        addSpace(10)
+
+        val attendanceCard = card()
+        attendanceCard.addView(label(tr("REKAP ABSEN", "ATTENDANCE RECAP"), 11f, accent, true))
+        addSpaceTo(attendanceCard, 5)
+        attendanceCard.addView(label(tr("Jumlah hari dinas terjadwal berdasarkan pola dan kode shift. Ini bukan catatan check-in kehadiran aktual.", "Scheduled duty days by pattern and shift code. This is not a record of actual check-in attendance."), 11f, secondaryText, false))
+        addSpaceTo(attendanceCard, 8)
+        if (filtered.isEmpty()) {
+            attendanceCard.addView(label(tr("Tidak ada data pada periode ini.", "No data for this period."), 12f, secondaryText, false))
+        } else {
+            filtered.forEach { (pattern, date, code) ->
+                val shift = ShiftDefinitions.find(code, pattern)
+                val prefs = AlarmPreferences(this, pattern)
+                val start = shift?.let { prefs.getStartAlarmTime(date, it.startTime) }?.toString() ?: "--:--"
+                val end = shift?.let { prefs.getEndAlarmTime(date, it.endTime) }?.toString() ?: "--:--"
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(8), 0, dp(8))
+                }
+                row.addView(label(date.format(DateTimeFormatter.ofPattern("dd MMM yyyy", currentLocale())), 11f, primaryText, true),
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(label(pattern.title, 10f, secondaryText, false))
+                row.addView(label("  $code  $start–$end", 10f, accent, true))
+                attendanceCard.addView(row)
+                attendanceCard.addView(View(this).apply {
+                    setBackgroundColor(if (darkMode) Color.rgb(43, 57, 76) else Color.rgb(229, 234, 241))
+                }, LinearLayout.LayoutParams(-1, dp(1)))
+            }
+        }
+        content.addView(attendanceCard)
+    }
+
         val summaryCard = card()
         summaryCard.addView(label(tr("TOTAL JADWAL", "TOTAL SCHEDULES"), 11f, accent, true))
         addSpaceTo(summaryCard, 6)
@@ -393,6 +459,42 @@ class MainActivity : Activity() {
         heading.addView(label(tr("Atur tampilan, bahasa, alarm dan notifikasi.", "Customize appearance, language, alarms and notifications."), 10f, secondaryText, false))
         content.addView(heading)
         addSpace(9)
+
+        // Shift schedule pattern selection belongs in Profile.
+        val schedulePatternCard = card().apply { setPadding(dp(12), dp(11), dp(12), dp(11)) }
+        schedulePatternCard.addView(label(tr("PENGATURAN JADWAL", "SCHEDULE SETTINGS"), 11f, accent, true))
+        addSpaceTo(schedulePatternCard, 5)
+        schedulePatternCard.addView(label(tr("Pilih sistem pola dinas yang digunakan. Data setiap pola disimpan terpisah.", "Choose the shift pattern in use. Each pattern keeps its own saved data."), 11f, secondaryText, false))
+        addSpaceTo(schedulePatternCard, 9)
+        listOf(ShiftPattern.ONE, ShiftPattern.TWO).forEach { option ->
+            val selected = activePattern == option
+            val choice = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+                background = rounded(if (selected) {
+                    if (darkMode) Color.rgb(28, 55, 77) else Color.rgb(231, 243, 250)
+                } else cardColor, 13)
+                if (selected) {
+                    background = GradientDrawable().apply {
+                        setColor(if (darkMode) Color.rgb(28, 55, 77) else Color.rgb(231, 243, 250))
+                        cornerRadius = dp(13).toFloat()
+                        setStroke(dp(2), accent)
+                    }
+                }
+                addView(label(option.title, 14f, primaryText, true), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(label(if (selected) "✓ AKTIF" else "PILIH", 10f, if (selected) accent else secondaryText, true))
+                setOnClickListener { if (!selected) changePattern(option) }
+            }
+            schedulePatternCard.addView(choice, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(7)
+            })
+            val codes = ShiftDefinitions.all(option).joinToString("  •  ") { it.code }
+            schedulePatternCard.addView(label(codes, 10f, secondaryText, false))
+            if (option == ShiftPattern.ONE) addSpaceTo(schedulePatternCard, 7)
+        }
+        content.addView(schedulePatternCard)
+        addSpace(8)
 
         // 1) Appearance: compact controls, built-in wallpapers only.
         val appearance = card().apply { setPadding(dp(12), dp(10), dp(12), dp(10)) }
@@ -683,9 +785,10 @@ class MainActivity : Activity() {
         val fullScreenOk = canUseFullScreenAlarm()
         statusText.text = when {
             !exactOk -> tr("● Izin alarm tepat belum aktif.", "● Exact alarm permission is off.")
-            !fullScreenOk -> tr("● Izin tampilan alarm layar penuh belum aktif.", "● Full-screen alarm permission is off.")
-            else -> tr("● Izin alarm dan layar penuh aktif.", "● Alarm and full-screen permissions enabled.")
+            !fullScreenOk -> tr("● Izin layar penuh belum diberikan.", "● Full-screen alarm permission not granted.")
+            else -> tr("● Izin alarm layar penuh aktif.", "● Full-screen alarm permission granted.")
         }
+        statusText.setTextColor(if (exactOk && fullScreenOk) Color.rgb(46, 190, 126) else Color.rgb(239, 83, 80))
     }
 
     private fun openAlarmTimePicker(alarmType: String) {
