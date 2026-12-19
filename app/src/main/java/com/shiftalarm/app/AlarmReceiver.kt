@@ -24,11 +24,21 @@ class AlarmReceiver : BroadcastReceiver() {
         val isSnooze = intent.action == AlarmScheduler.ACTION_SNOOZE
         val patternId = intent.getStringExtra(AlarmScheduler.EXTRA_PATTERN_ID) ?: ShiftPattern.ONE.id
         val reminderMinutes = intent.getIntExtra(AlarmScheduler.EXTRA_REMINDER, 0)
+        val triggerAt = intent.getLongExtra(AlarmScheduler.EXTRA_TRIGGER_AT, 0L)
 
         if (!isSnooze && alarmType == AlarmScheduler.ALARM_TYPE_START &&
             reminderMinutes == AlarmScheduler.ATTENDANCE_REMINDER_MINUTES) {
             startAttendanceReminder(context, shiftCode, date)
             return
+        }
+
+        // Two shifts can share one instant (for example midnight). Ring only once.
+        if (!isSnooze && triggerAt > 0L) {
+            val dedupe = context.getSharedPreferences("shift_alarm_delivery_dedupe", Context.MODE_PRIVATE)
+            synchronized(AlarmReceiver::class.java) {
+                if (dedupe.getLong("last_trigger_at", Long.MIN_VALUE) == triggerAt) return
+                dedupe.edit().putLong("last_trigger_at", triggerAt).commit()
+            }
         }
 
         val serviceIntent = Intent(context, AlarmService::class.java).apply {
