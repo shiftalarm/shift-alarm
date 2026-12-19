@@ -673,7 +673,7 @@ class MainActivity : Activity() {
     }
 
     private fun openAlarmTimePicker(alarmType: String) {
-        val code = ShiftDefinitions.all.getOrNull(shiftSpinner.selectedItemPosition)?.code
+        val code = ShiftDefinitions.all(activePattern).getOrNull(shiftSpinner.selectedItemPosition)?.code
             ?: store.getShift(selectedDate)
             ?: return
         val shift = ShiftDefinitions.find(code, activePattern) ?: return
