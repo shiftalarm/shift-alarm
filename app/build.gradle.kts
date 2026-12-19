@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         // Preserve the installed release identity so this build upgrades it.
-        applicationId = "com.shiftalarm.app2"
+        applicationId = "com.shiftalarm.app"
         minSdk = 30
         targetSdk = 35
         versionCode = 10
