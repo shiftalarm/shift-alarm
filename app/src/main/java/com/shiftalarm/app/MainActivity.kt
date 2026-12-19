@@ -226,7 +226,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun renderDashboard() {
+    private fun renderDashboard(animateTransition: Boolean = false) {
         content.animate().cancel()
         content.alpha = 1f
         content.translationY = 0f
@@ -236,7 +236,7 @@ class MainActivity : Activity() {
         if (currentTab == "summary") {
             renderSummaryScreen()
             addBottomNavigation()
-            animateContentIn()
+            if (animateTransition) animateContentIn()
             return
         }
         if (currentTab == "profile") {
@@ -349,7 +349,7 @@ class MainActivity : Activity() {
         addSpaceTo(editor, 12)
         content.addView(editor)
         addBottomNavigation()
-        animateContentIn()
+        if (animateTransition) animateContentIn()
     }
 
     private fun renderSummaryScreen() {
@@ -618,11 +618,8 @@ class MainActivity : Activity() {
                 isFocusable = true
                 setOnClickListener {
                     if (currentTab != key) {
-                        animate().scaleX(0.98f).scaleY(0.98f).setDuration(35)
-                            .withEndAction {
-                                currentTab = key
-                                renderDashboard()
-                            }.start()
+                        currentTab = key
+                        renderDashboard(animateTransition = true)
                     }
                 }
             }
@@ -648,12 +645,6 @@ class MainActivity : Activity() {
             item.addView(indicator, LinearLayout.LayoutParams(dp(if (selected) 24 else 8), dp(3)).apply {
                 topMargin = dp(2)
             })
-            if (selected) {
-                item.alpha = 0f
-                item.scaleY = 0.92f
-                item.animate().alpha(1f).scaleY(1f).setDuration(220)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-            }
             bottomNavigation.addView(
                 item,
                 LinearLayout.LayoutParams(0, dp(50), 1f).apply {
@@ -1234,13 +1225,13 @@ class MainActivity : Activity() {
         }.apply { setBounds(0, 0, dp(24), dp(16)) }
 
     private fun animateContentIn() {
+        // Animate only deliberate tab changes; routine redraws remain visually stationary.
         content.animate().cancel()
-        content.alpha = 0.94f
-        content.translationY = dp(4).toFloat()
+        content.translationY = 0f
+        content.alpha = 0.90f
         content.animate()
             .alpha(1f)
-            .translationY(0f)
-            .setDuration(150)
+            .setDuration(190)
             .setInterpolator(android.view.animation.DecelerateInterpolator())
             .start()
     }
@@ -1273,14 +1264,7 @@ class MainActivity : Activity() {
             minHeight = dp(54)
             isClickable = true
             isFocusable = true
-            setOnClickListener {
-                animate().scaleX(0.985f).scaleY(0.985f).alpha(0.95f).setDuration(40)
-                    .withEndAction {
-                        animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(75)
-                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-                        action()
-                    }.start()
-            }
+            setOnClickListener { action() }
         }
 
     private fun rounded(color: Int, radius: Int): GradientDrawable =
