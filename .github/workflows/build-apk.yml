@@ -52,7 +52,7 @@ jobs:
           SHIFTALARM_KEY_PASSWORD: ${{ secrets.SHIFTALARM_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace
+          ./gradlew :app:testDebugUnitTest assembleRelease --stacktrace
           cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/Shift-Alarm-v1.2.4.apk
 
       - name: Verify APK package, version, and signature
@@ -62,7 +62,8 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/$BUILD_TOOLS/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.shiftalarm.app2' versionCode='11' versionName='1.2.4'"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apk-signature.txt
+          grep -F "certificate SHA-256 digest: 4b38486bae7463324c77b159b72d2a3634f257636cc1c62f5efcd1803902a562" apk-signature.txt
 
       - name: Upload signed Shift Alarm APK
         uses: actions/upload-artifact@v4
