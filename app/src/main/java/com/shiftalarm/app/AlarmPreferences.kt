@@ -7,7 +7,7 @@ import java.time.LocalTime
 
 class AlarmPreferences(context: Context, private val pattern: ShiftPattern = ShiftPattern.ONE) {
     private val prefs = context.getSharedPreferences("shift_alarm_settings", Context.MODE_PRIVATE)
-    private val patternSuffix = if (pattern == ShiftPattern.ONE) "" else "_pattern_2"
+    private val activePrefs = context.getSharedPreferences("shift_alarm_active_state", Context.MODE_PRIVATE)
 
     // Keep the original key as the start-time key so existing per-date settings survive updates.
     fun getStartAlarmTime(date: LocalDate, defaultTime: LocalTime): LocalTime =
@@ -96,28 +96,28 @@ class AlarmPreferences(context: Context, private val pattern: ShiftPattern = Shi
         val patternId: String = ShiftPattern.ONE.id
     )
 
-    fun setActiveAlarm(shiftCode: String, date: String, alarmTime: String, alarmType: String) {
-        prefs.edit()
+    fun setActiveAlarm(shiftCode: String, date: String, alarmTime: String, alarmType: String, patternId: String = pattern.id) {
+        activePrefs.edit()
             .putBoolean(KEY_ACTIVE_ALARM, true)
             .putString(KEY_ACTIVE_SHIFT, shiftCode)
             .putString(KEY_ACTIVE_DATE, date)
             .putString(KEY_ACTIVE_TIME, alarmTime)
             .putString(KEY_ACTIVE_TYPE, alarmType)
-            .putString(KEY_ACTIVE_PATTERN, pattern.id)
+            .putString(KEY_ACTIVE_PATTERN, patternId)
             .commit()
     }
 
     fun getActiveAlarm(): ActiveAlarm? {
-        if (!prefs.getBoolean(KEY_ACTIVE_ALARM, false)) return null
-        val shift = prefs.getString(KEY_ACTIVE_SHIFT, null) ?: return null
-        val date = prefs.getString(KEY_ACTIVE_DATE, null) ?: return null
-        val time = prefs.getString(KEY_ACTIVE_TIME, null) ?: "00:00"
-        val type = prefs.getString(KEY_ACTIVE_TYPE, null) ?: AlarmScheduler.ALARM_TYPE_START
-        return ActiveAlarm(shift, date, time, type, prefs.getString(KEY_ACTIVE_PATTERN, ShiftPattern.ONE.id) ?: ShiftPattern.ONE.id)
+        if (!activePrefs.getBoolean(KEY_ACTIVE_ALARM, false)) return null
+        val shift = activePrefs.getString(KEY_ACTIVE_SHIFT, null) ?: return null
+        val date = activePrefs.getString(KEY_ACTIVE_DATE, null) ?: return null
+        val time = activePrefs.getString(KEY_ACTIVE_TIME, null) ?: "00:00"
+        val type = activePrefs.getString(KEY_ACTIVE_TYPE, null) ?: AlarmScheduler.ALARM_TYPE_START
+        return ActiveAlarm(shift, date, time, type, activePrefs.getString(KEY_ACTIVE_PATTERN, ShiftPattern.ONE.id) ?: ShiftPattern.ONE.id)
     }
 
     fun clearActiveAlarm() {
-        prefs.edit()
+        activePrefs.edit()
             .remove(KEY_ACTIVE_ALARM)
             .remove(KEY_ACTIVE_SHIFT)
             .remove(KEY_ACTIVE_DATE)
