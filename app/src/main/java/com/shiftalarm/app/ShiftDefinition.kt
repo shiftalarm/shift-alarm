@@ -1,7 +1,16 @@
-
 package com.shiftalarm.app
 
 import java.time.LocalTime
+
+enum class ShiftPattern(val id: String, val title: String) {
+    A("A", "Pola Dinas A"),
+    B("B", "Pola Dinas B");
+
+    companion object {
+        fun fromId(value: String?): ShiftPattern =
+            entries.firstOrNull { it.id == value } ?: A
+    }
+}
 
 data class ShiftDefinition(
     val code: String,
@@ -11,50 +20,29 @@ data class ShiftDefinition(
 )
 
 object ShiftDefinitions {
+    val all: List<ShiftDefinition> get() = all(ShiftPattern.A)
 
-    val all = listOf(
-        ShiftDefinition(
-            code = "SF",
-            startTime = LocalTime.of(12, 0),
-            endTime = LocalTime.of(20, 30)
-        ),
-        ShiftDefinition(
-            code = "SO",
-            startTime = LocalTime.of(12, 0),
-            endTime = LocalTime.of(20, 30)
-        ),
-        ShiftDefinition(
-            code = "PF",
-            startTime = LocalTime.of(6, 0),
-            endTime = LocalTime.of(14, 30)
-        ),
-        ShiftDefinition(
-            code = "PO",
-            startTime = LocalTime.of(6, 0),
-            endTime = LocalTime.of(14, 30)
-        ),
-        ShiftDefinition(
-            code = "MF",
-            startTime = LocalTime.of(17, 0),
-            endTime = LocalTime.of(8, 30),
-            endDayOffset = 1
-        ),
-        ShiftDefinition(
-            code = "MO",
-            startTime = LocalTime.of(17, 0),
-            endTime = LocalTime.of(8, 30),
-            endDayOffset = 1
-        ),
-        ShiftDefinition(
-            code = "R",
-            startTime = LocalTime.of(6, 30),
-            endTime = LocalTime.of(16, 0)
+    fun all(pattern: ShiftPattern): List<ShiftDefinition> = when (pattern) {
+        ShiftPattern.A -> listOf(
+            ShiftDefinition("SF", LocalTime.of(12, 0), LocalTime.of(20, 30)),
+            ShiftDefinition("SO", LocalTime.of(12, 0), LocalTime.of(20, 30)),
+            ShiftDefinition("PF", LocalTime.of(6, 0), LocalTime.of(14, 30)),
+            ShiftDefinition("PO", LocalTime.of(6, 0), LocalTime.of(14, 30)),
+            ShiftDefinition("MF", LocalTime.of(17, 0), LocalTime.of(8, 30), 1),
+            ShiftDefinition("MO", LocalTime.of(17, 0), LocalTime.of(8, 30), 1),
+            ShiftDefinition("R", LocalTime.of(6, 30), LocalTime.of(16, 0))
         )
-    )
-
-    fun find(code: String): ShiftDefinition? {
-        return all.find {
-            it.code.equals(code.trim(), ignoreCase = true)
-        }
+        ShiftPattern.B -> listOf(
+            ShiftDefinition("PSF", LocalTime.of(6, 0), LocalTime.of(19, 30)),
+            ShiftDefinition("PSO", LocalTime.of(6, 0), LocalTime.of(19, 30)),
+            ShiftDefinition("MF1", LocalTime.of(17, 30), LocalTime.MIDNIGHT, 1),
+            ShiftDefinition("MO1", LocalTime.of(17, 30), LocalTime.MIDNIGHT, 1),
+            ShiftDefinition("MF2", LocalTime.MIDNIGHT, LocalTime.of(8, 0)),
+            ShiftDefinition("MO2", LocalTime.MIDNIGHT, LocalTime.of(8, 0)),
+            ShiftDefinition("R", LocalTime.of(6, 30), LocalTime.of(16, 0))
+        )
     }
+
+    fun find(code: String, pattern: ShiftPattern = ShiftPattern.A): ShiftDefinition? =
+        all(pattern).find { it.code.equals(code.trim(), ignoreCase = true) }
 }
