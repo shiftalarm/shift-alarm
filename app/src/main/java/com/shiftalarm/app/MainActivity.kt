@@ -43,7 +43,6 @@ class MainActivity : Activity() {
     private lateinit var calendarGrid: GridLayout
     private lateinit var selectedDateLabel: TextView
     private lateinit var shiftSpinner: Spinner
-    private lateinit var statusText: TextView
     private lateinit var upcomingText: TextView
     private lateinit var scheduleSummary: TextView
 
@@ -338,10 +337,7 @@ class MainActivity : Activity() {
         addSpaceTo(editor, 8)
         editor.addView(actionButton(tr("HAPUS JADWAL TANGGAL INI", "DELETE THIS DATE"), Color.rgb(190, 75, 87)) { removeSchedule() })
         addSpaceTo(editor, 12)
-        statusText = label("", 12f, secondaryText, false)
-        editor.addView(statusText)
         content.addView(editor)
-        refreshStatus()
         addBottomNavigation()
         animateContentIn()
     }
@@ -489,17 +485,6 @@ class MainActivity : Activity() {
         val permissionColor = if (exactAllowed && fullScreenAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78)
         addProfileTile(alarmGrid, "◷", tr("IZIN ALARM", "ALARM PERMISSIONS"), permissionColor) { openAlarmPermissions() }
         alarmCard.addView(alarmGrid)
-        alarmCard.addView(label(
-            tr("● Alarm tepat: " + if (exactAllowed) "Diizinkan" else "Belum diizinkan",
-               "● Exact alarm: " + if (exactAllowed) "Allowed" else "Not allowed"),
-            10f, if (exactAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78), true
-        ))
-        addSpaceTo(alarmCard, 3)
-        alarmCard.addView(label(
-            tr("● Alarm layar penuh: " + if (fullScreenAllowed) "Diizinkan" else "Belum diizinkan",
-               "● Full-screen alarm: " + if (fullScreenAllowed) "Allowed" else "Not allowed"),
-            10f, if (fullScreenAllowed) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78), true
-        ))
         content.addView(alarmCard)
         addSpace(8)
 
@@ -821,7 +806,11 @@ class MainActivity : Activity() {
             }
             renderDashboard()
         } catch (e: Exception) {
-            statusText.text = tr("Jadwal tersimpan, tetapi penjadwalan alarm gagal: ${e.message}", "Schedule saved, but alarm scheduling failed: ${e.message}")
+            Toast.makeText(
+                this,
+                tr("Jadwal tersimpan, tetapi penjadwalan alarm gagal: ${e.message}", "Schedule saved, but alarm scheduling failed: ${e.message}"),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -838,16 +827,6 @@ class MainActivity : Activity() {
         rescheduleFutureShifts()
         Toast.makeText(this, tr("Jadwal berhasil dihapus.", "Schedule deleted."), Toast.LENGTH_SHORT).show()
         renderDashboard()
-    }
-
-    private fun refreshStatus() {
-        val exactOk = scheduler.canScheduleExactAlarms()
-        val fullScreenOk = canUseFullScreenAlarm()
-        statusText.text = tr(
-            "● Alarm tepat: ${if (exactOk) "Diizinkan" else "Belum diizinkan"}\n● Alarm layar penuh: ${if (fullScreenOk) "Diizinkan" else "Belum diizinkan"}",
-            "● Exact alarm: ${if (exactOk) "Allowed" else "Not allowed"}\n● Full-screen alarm: ${if (fullScreenOk) "Allowed" else "Not allowed"}"
-        )
-        statusText.setTextColor(if (exactOk && fullScreenOk) Color.rgb(43, 145, 119) else Color.rgb(196, 67, 78))
     }
 
     private fun openAlarmTimePicker(alarmType: String) {
