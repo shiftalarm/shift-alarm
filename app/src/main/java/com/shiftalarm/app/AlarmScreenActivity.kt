@@ -146,7 +146,7 @@ class AlarmScreenActivity : Activity() {
         root.addView(ringing, matchWrap())
 
         val snooze = Button(this).apply {
-            text = "SNOOZE 5 MENIT"
+            text = "SNOOZE"
             textSize = 18f
             isAllCaps = false
             setTextColor(navy)
