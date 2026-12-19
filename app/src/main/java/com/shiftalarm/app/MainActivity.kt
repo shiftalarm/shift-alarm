@@ -729,9 +729,13 @@ class MainActivity : Activity() {
                 setPadding(1, dp(2), 1, dp(2))
                 var touchX = 0f
                 var touchY = 0f
-                setOnTouchListener { _, event ->
+                setOnTouchListener { view, event ->
                     when (event.action) {
-                        MotionEvent.ACTION_DOWN -> { touchX = event.x; touchY = event.y; false }
+                        MotionEvent.ACTION_DOWN -> {
+                            touchX = event.x
+                            touchY = event.y
+                            true
+                        }
                         MotionEvent.ACTION_UP -> {
                             val dx = event.x - touchX
                             val dy = event.y - touchY
@@ -739,10 +743,13 @@ class MainActivity : Activity() {
                                 displayedMonth = if (dx < 0) displayedMonth.plusMonths(1) else displayedMonth.minusMonths(1)
                                 patternMonth = displayedMonth
                                 renderDashboard()
-                                true
-                            } else false
+                            } else {
+                                view.performClick()
+                            }
+                            true
                         }
-                        else -> false
+                        MotionEvent.ACTION_CANCEL -> true
+                        else -> true
                     }
                 }
                 setOnClickListener {
