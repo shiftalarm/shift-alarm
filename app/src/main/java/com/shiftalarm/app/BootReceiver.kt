@@ -38,8 +38,7 @@ class BootReceiver : BroadcastReceiver() {
             val schedulesByPattern = ShiftPattern.entries.associateWith { pattern ->
                 ShiftScheduleStore(app, pattern).getAllShifts().toSortedMap()
             }
-            val activePattern = ShiftPattern.fromId(app.getSharedPreferences("shift_alarm_pattern", Context.MODE_PRIVATE).getString("active_pattern", ShiftPattern.ONE.id))
-            val activeSchedules = schedulesByPattern[activePattern].orEmpty()
+            val assignments = PatternAssignmentStore(app)
             val savedScheduleCount = schedulesByPattern.values.sumOf { it.size }
             val schedulerPermissionCheck = AlarmScheduler(app, ShiftPattern.ONE)
 
@@ -62,19 +61,21 @@ class BootReceiver : BroadcastReceiver() {
             var skipped = 0
             val failures = mutableListOf<String>()
 
-            // Include yesterday so overnight shifts can retain their end alarm.
-            for ((date, code) in activeSchedules) {
-              val scheduler = AlarmScheduler(app, activePattern)
-                if (date.isBefore(today.minusDays(1))) {
-                    skipped++
-                    continue
-                }
-                try {
-                    scheduler.scheduleShift(date, code)
-                    scheduled++
-                } catch (error: Exception) {
-                    failures += "$date/$code: ${error.javaClass.simpleName}: ${error.message}"
-                    Log.e(TAG, "Could not restore shift $code on $date", error)
+            // Restore only the pattern assigned to each date; include yesterday for overnight shifts.
+            for (pattern in ShiftPattern.values()) {
+                val scheduler = AlarmScheduler(app, pattern)
+                for ((date, code) in schedulesByPattern[pattern].orEmpty()) {
+                    if (date.isBefore(today.minusDays(1)) || assignments.getPattern(date) != pattern) {
+                        skipped++
+                        continue
+                    }
+                    try {
+                        scheduler.scheduleShift(date, code)
+                        scheduled++
+                    } catch (error: Exception) {
+                        failures += "$date/$code/${pattern.title}: ${error.javaClass.simpleName}: ${error.message}"
+                        Log.e(TAG, "Could not restore shift $code on $date for ${pattern.title}", error)
+                    }
                 }
             }
 
