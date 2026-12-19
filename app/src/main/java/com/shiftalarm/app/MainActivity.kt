@@ -44,6 +44,8 @@ class MainActivity : Activity() {
 
     private var selectedDate = LocalDate.now()
     private var displayedMonth = YearMonth.now()
+    private var summaryMonth = YearMonth.now()
+    private var summaryAllTime = false
     private var darkMode = true
     private var accentIndex = 0
     private var wallpaperIndex = 0
@@ -339,24 +341,81 @@ class MainActivity : Activity() {
     private fun renderSummaryScreen() {
         val header = card()
         header.addView(label(tr("RINGKASAN JADWAL", "SCHEDULE SUMMARY"), 12f, accent, true))
-        addSpaceTo(header, 8)
-        header.addView(label(tr("Rekap seluruh jadwal dinas yang tersimpan.", "Overview of all saved shifts."), 14f, primaryText, true))
+        addSpaceTo(header, 6)
+        header.addView(label(
+            tr("Rekap ${activePattern.title} — data Pola 1 dan Pola 2 tersimpan terpisah.",
+               "Summary for ${activePattern.title} — Pola 1 and Pola 2 data are stored separately."),
+            12f, primaryText, true
+        ))
         content.addView(header)
-        addSpace(14)
+        addSpace(12)
 
-        val schedules = store.getAllShifts().toSortedMap()
+        val filterCard = card()
+        filterCard.addView(label(tr("FILTER PERIODE", "PERIOD FILTER"), 10f, accent, true))
+        addSpaceTo(filterCard, 8)
+        val monthControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        monthControls.addView(actionButton("‹", if (!summaryAllTime) accent else Color.rgb(61, 91, 125)) {
+            if (!summaryAllTime) {
+                summaryMonth = summaryMonth.minusMonths(1)
+                renderDashboard()
+            }
+        }, LinearLayout.LayoutParams(dp(44), dp(40)))
+        val periodLabel = label(
+            if (summaryAllTime) tr("SELURUH WAKTU", "ALL TIME")
+            else summaryMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale())),
+            13f, primaryText, true
+        ).apply { gravity = Gravity.CENTER }
+        monthControls.addView(periodLabel, LinearLayout.LayoutParams(0, dp(40), 1f))
+        monthControls.addView(actionButton("›", if (!summaryAllTime) accent else Color.rgb(61, 91, 125)) {
+            if (!summaryAllTime) {
+                summaryMonth = summaryMonth.plusMonths(1)
+                renderDashboard()
+            }
+        }, LinearLayout.LayoutParams(dp(44), dp(40)))
+        filterCard.addView(monthControls)
+        addSpaceTo(filterCard, 8)
+        filterCard.addView(actionButton(
+            if (summaryAllTime) tr("TAMPILKAN PER BULAN", "SHOW BY MONTH")
+            else tr("TAMPILKAN SEMUA WAKTU", "SHOW ALL TIME"),
+            if (summaryAllTime) Color.rgb(61, 91, 125) else accent
+        ) {
+            summaryAllTime = !summaryAllTime
+            if (!summaryAllTime) summaryMonth = YearMonth.now()
+            renderDashboard()
+        }, LinearLayout.LayoutParams(-1, dp(40)))
+        content.addView(filterCard)
+        addSpace(12)
+
+        val allSchedules = store.getAllShifts().toSortedMap()
+        val schedules = if (summaryAllTime) allSchedules else allSchedules.filterKeys {
+            YearMonth.from(it) == summaryMonth
+        }
         val summaryCard = card()
-        summaryCard.addView(label(tr("TOTAL JADWAL", "TOTAL SCHEDULES"), 11f, accent, true))
+        summaryCard.addView(label(tr("REKAP ${activePattern.title.uppercase()}", " ${activePattern.title.uppercase()} SUMMARY"), 11f, accent, true))
         addSpaceTo(summaryCard, 6)
-        summaryCard.addView(label(schedules.size.toString() + if (language == "en") " saved dates" else " tanggal tersimpan", 15f, primaryText, true))
+        summaryCard.addView(label(
+            schedules.size.toString() + if (language == "en") " saved dates" else " tanggal tersimpan",
+            15f, primaryText, true
+        ))
         addSpaceTo(summaryCard, 12)
         if (schedules.isEmpty()) {
-            summaryCard.addView(label(tr("Belum ada jadwal. Tambahkan jadwal melalui halaman Home.", "No schedules yet. Add one from the Home page."), 13f, secondaryText, false))
+            summaryCard.addView(label(
+                if (summaryAllTime) tr("Belum ada jadwal pada ${activePattern.title}.", "No schedules saved for ${activePattern.title}.")
+                else tr("Tidak ada jadwal pada ${summaryMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale()))}.",
+                        "No schedules in ${summaryMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", currentLocale()))}."),
+                13f, secondaryText, false
+            ))
         } else {
             summaryCard.addView(label(tr("REKAP PER JENIS SHIFT", "SHIFTS BY TYPE"), 10f, secondaryText, true))
             addSpaceTo(summaryCard, 5)
             schedules.values.groupingBy { it }.eachCount().toSortedMap().forEach { (code, count) ->
-                summaryCard.addView(label("$code   •   $count " + if (language == "en") "days" else "hari", 13f, primaryText, false))
+                summaryCard.addView(label(
+                    "$code   •   $count " + if (language == "en") "days" else "hari",
+                    13f, primaryText, false
+                ))
             }
             addSpaceTo(summaryCard, 12)
             summaryCard.addView(label(tr("DAFTAR JADWAL", "SCHEDULE LIST"), 10f, secondaryText, true))
@@ -380,7 +439,9 @@ class MainActivity : Activity() {
                     renderDashboard()
                 }
                 summaryCard.addView(row)
-                val line = View(this).apply { setBackgroundColor(if (darkMode) Color.rgb(43, 57, 76) else Color.rgb(229, 234, 241)) }
+                val line = View(this).apply {
+                    setBackgroundColor(if (darkMode) Color.rgb(43, 57, 76) else Color.rgb(229, 234, 241))
+                }
                 summaryCard.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
             }
         }
