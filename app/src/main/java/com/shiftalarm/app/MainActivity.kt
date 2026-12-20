@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var patternAssignments: PatternAssignmentStore
     private var activePattern = ShiftPattern.ONE
     private var editingPattern: ShiftPattern? = null
+    private var editingPatternMonth: YearMonth? = null
     private var patternMonth = YearMonth.now()
     private var summaryMonth = YearMonth.now()
     private var cachedActiveEntries: List<ScheduleEntry>? = null
@@ -185,7 +186,12 @@ class MainActivity : Activity() {
     private data class ScheduleEntry(val date: LocalDate, val code: String, val pattern: ShiftPattern)
 
     private fun refreshPatternContext(date: LocalDate) {
-        activePattern = editingPattern ?: patternAssignments.getPattern(date)
+        val dateMonth = YearMonth.from(date)
+        activePattern = if (editingPatternMonth == dateMonth) {
+            editingPattern ?: patternAssignments.getPattern(date)
+        } else {
+            patternAssignments.getPattern(date)
+        }
         store = ShiftScheduleStore(this, activePattern)
         scheduler = AlarmScheduler(this, activePattern)
         alarmPreferences = AlarmPreferences(this, activePattern)
@@ -542,13 +548,17 @@ class MainActivity : Activity() {
         addSpaceTo(patternCard, 8)
         patternCard.addView(label(tr("Pilih pola aktif untuk mengatur shift pada tanggal di kalender.", "Choose the active pattern for editing calendar dates."), 11f, secondaryText, false))
         addSpaceTo(patternCard, 6)
-        val monthPatternSpinner = createPatternSpinner(editingPattern ?: patternAssignments.getMonthDefault(patternMonth))
+        val monthPatternSpinner = createPatternSpinner(
+            editingPattern?.takeIf { editingPatternMonth == patternMonth }
+                ?: patternAssignments.getMonthDefault(patternMonth)
+        )
         patternCard.addView(monthPatternSpinner, LinearLayout.LayoutParams(-1, dp(44)))
         addSpaceTo(patternCard, 8)
         patternCard.addView(actionButton(tr("GUNAKAN POLA INI", "USE THIS PATTERN"), accent) {
             val chosenPattern = ShiftPattern.values()[monthPatternSpinner.selectedItemPosition]
             patternAssignments.setMonthDefault(patternMonth, chosenPattern)
             editingPattern = chosenPattern
+            editingPatternMonth = patternMonth
             if (YearMonth.from(selectedDate) != patternMonth) {
                 selectedDate = patternMonth.atDay(1)
                 displayedMonth = patternMonth
@@ -615,15 +625,15 @@ class MainActivity : Activity() {
                         // A restrained press-and-release scale: visible feedback without a sharp bounce.
                         clickedView.animate().cancel()
                         clickedView.animate()
-                            .scaleX(0.96f)
-                            .scaleY(0.96f)
-                            .setDuration(110)
+                            .scaleX(0.97f)
+                            .scaleY(0.97f)
+                            .setDuration(65)
                             .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
                             .withEndAction {
                                 clickedView.animate()
                                     .scaleX(1f)
                                     .scaleY(1f)
-                                    .setDuration(180)
+                                    .setDuration(100)
                                     .setInterpolator(android.view.animation.DecelerateInterpolator())
                                     .withEndAction {
                                         currentTab = key
@@ -785,10 +795,11 @@ class MainActivity : Activity() {
             if (oldCode != null) previousScheduler.cancelShift(selectedDate, oldCode)
             patternAssignments.setDate(selectedDate, activePattern)
             store.setShift(selectedDate, shift.code)
-            editingPattern = null
             invalidateScheduleCache()
             if (scheduler.canScheduleExactAlarms()) {
-                rescheduleFutureShifts()
+                if (!selectedDate.isBefore(LocalDate.now().minusDays(1))) {
+                    scheduler.scheduleShift(selectedDate, shift.code)
+                }
                 Toast.makeText(this, tr("Jadwal ${shift.code} • ${activePattern.title} tersimpan dan alarm dijadwalkan.", "Schedule ${shift.code} • ${activePattern.title} saved and alarms scheduled."), Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, tr("Jadwal tersimpan. Aktifkan izin alarm tepat.", "Schedule saved. Enable exact alarm permission."), Toast.LENGTH_LONG).show()
@@ -817,7 +828,6 @@ class MainActivity : Activity() {
         assignedStore.removeShift(selectedDate)
         invalidateScheduleCache()
         assignedPreferences.clearAlarmTime(selectedDate)
-        rescheduleFutureShifts()
         Toast.makeText(this, tr("Jadwal berhasil dihapus.", "Schedule deleted."), Toast.LENGTH_SHORT).show()
         renderDashboard()
     }
@@ -1240,13 +1250,16 @@ class MainActivity : Activity() {
         // Animate only deliberate tab changes; routine redraws remain visually stationary.
         content.animate().cancel()
         content.translationY = 0f
-        content.translationX = dp(4).toFloat()
-        content.alpha = 0.96f
+        content.translationX = 0f
+        content.scaleX = 0.985f
+        content.scaleY = 0.985f
+        content.alpha = 0.90f
         content.animate()
             .alpha(1f)
-            .translationX(0f)
-            .setDuration(155)
-            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(135)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
             .start()
     }
 
