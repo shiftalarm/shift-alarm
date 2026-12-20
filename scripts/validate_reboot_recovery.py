@@ -64,6 +64,8 @@ checks = {
     "individual date pattern assignment is implemented": "fun setDate(date: LocalDate" in assignment_source and "fun getDateOverrides(month: YearMonth)" in assignment_source and "fun getPattern(date: LocalDate)" in assignment_source,
     "global default is used only for dates without an explicit assignment": "fun getGlobalPattern()" in assignment_source and "preferences.getString(dateKey(date), null) ?: getGlobalPattern().id" in assignment_source,
     "global pattern change preserves existing date assignments": "fun setGlobalPattern(pattern: ShiftPattern)" in assignment_source and "if (!preferences.contains(dateKey(date)))" in assignment_source and "editor.remove(key)" in assignment_source,
+    "saved shifts without a date assignment are backfilled on every startup": "val alreadyMigrated = preferences.getBoolean(KEY_MIGRATED, false)" in assignment_source and "Backfill every stored shift date on every launch" in assignment_source and "(patternOne.keys + patternTwo.keys).distinct().sorted().forEach" in assignment_source,
+    "legacy backfill never overwrites a saved date pattern": "if (preferences.contains(dateKey(date))) return@forEach" in assignment_source,
     "pattern settings remain in Profile": '"POLA JADWAL DINAS"' in main_source,
     "profile offers one global active-pattern selector": "globalPatternSpinner" in main_source and "patternAssignments.setGlobalPattern(chosenPattern)" in main_source and "SIMPAN POLA AKTIF" in main_source and "PENGATURAN POLA PER BULAN" not in main_source,
     "global pattern change refreshes alarms for all assigned schedules": "patternAssignments.setGlobalPattern(chosenPattern)" in main_source and "rescheduleFutureShifts()" in main_source,
