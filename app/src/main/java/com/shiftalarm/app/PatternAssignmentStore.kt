@@ -47,6 +47,28 @@ class PatternAssignmentStore(context: Context) {
      * Legacy month defaults are materialized into per-date assignments first,
      * so schedules created with the former monthly feature keep their pattern.
      */
+    /** Preserve assignments created by the retired month-specific setting. */
+    fun migrateLegacyMonthDefaults() {
+        val editor = preferences.edit()
+        var changed = false
+        preferences.all.forEach { (key, value) ->
+            if (!key.startsWith("month_")) return@forEach
+            val month = runCatching { YearMonth.parse(key.removePrefix("month_")) }.getOrNull()
+                ?: return@forEach
+            val monthPattern = ShiftPattern.fromId(value as? String)
+            for (day in 1..month.lengthOfMonth()) {
+                val date = month.atDay(day)
+                if (!preferences.contains(dateKey(date))) {
+                    editor.putString(dateKey(date), monthPattern.id)
+                    changed = true
+                }
+            }
+            editor.remove(key)
+            changed = true
+        }
+        if (changed) check(editor.commit()) { "Gagal memigrasikan pengaturan pola bulanan lama." }
+    }
+
     fun setGlobalPattern(pattern: ShiftPattern) {
         val editor = preferences.edit()
         preferences.all.forEach { (key, value) ->
