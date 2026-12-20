@@ -122,19 +122,37 @@ class PatternAssignmentStore(context: Context) {
         patternTwo: Map<LocalDate, String>,
         previouslyActive: ShiftPattern
     ) {
-        if (preferences.getBoolean(KEY_MIGRATED, false)) return
-        val editor = preferences.edit().putString(KEY_DEFAULT_PATTERN, previouslyActive.id)
+        val alreadyMigrated = preferences.getBoolean(KEY_MIGRATED, false)
+        val editor = preferences.edit()
+        var changed = false
+        if (!alreadyMigrated) {
+            editor.putString(KEY_DEFAULT_PATTERN, previouslyActive.id)
+            changed = true
+        }
+
+        // Backfill every stored shift date on every launch, not just the first
+        // migration. Older app builds could save a shift without a date-pattern
+        // assignment after the one-time migration flag had already been set.
+        // Never overwrite an explicit date assignment.
         (patternOne.keys + patternTwo.keys).distinct().sorted().forEach { date ->
+            if (preferences.contains(dateKey(date))) return@forEach
+            val inOne = patternOne.containsKey(date)
+            val inTwo = patternTwo.containsKey(date)
             val selected = when {
-                previouslyActive == ShiftPattern.ONE && patternOne.containsKey(date) -> ShiftPattern.ONE
-                previouslyActive == ShiftPattern.TWO && patternTwo.containsKey(date) -> ShiftPattern.TWO
-                patternOne.containsKey(date) -> ShiftPattern.ONE
-                else -> ShiftPattern.TWO
+                inOne && inTwo && previouslyActive == ShiftPattern.TWO -> ShiftPattern.TWO
+                inOne -> ShiftPattern.ONE
+                inTwo -> ShiftPattern.TWO
+                else -> return@forEach
             }
             editor.putString(dateKey(date), selected.id)
+            changed = true
         }
-        editor.putBoolean(KEY_MIGRATED, true)
-        check(editor.commit()) { "Gagal memigrasikan pola jadwal lama." }
+
+        if (!alreadyMigrated) {
+            editor.putBoolean(KEY_MIGRATED, true)
+            changed = true
+        }
+        if (changed) check(editor.commit()) { "Gagal memigrasikan dan mempertahankan pola jadwal lama." }
     }
 
     private fun dateKey(date: LocalDate) = "date_$date"
