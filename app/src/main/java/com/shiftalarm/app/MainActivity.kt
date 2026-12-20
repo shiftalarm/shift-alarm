@@ -419,6 +419,7 @@ class MainActivity : Activity() {
                 row.setOnClickListener {
                     selectedDate = entry.date
                     editingPattern = null
+                    editingPatternMonth = null
                     refreshPatternContext(entry.date)
                     displayedMonth = YearMonth.from(entry.date)
                     patternMonth = displayedMonth
