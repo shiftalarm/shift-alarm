@@ -10,12 +10,12 @@ data class PatternSegment(val startDay: Int, val endDay: Int, val pattern: Shift
 class PatternAssignmentStore(context: Context) {
     private val preferences = context.getSharedPreferences("shift_alarm_pattern_assignments", Context.MODE_PRIVATE)
 
-    fun getPattern(date: LocalDate): ShiftPattern {
-        val id = preferences.getString(dateKey(date), null)
-            ?: preferences.getString(monthKey(YearMonth.from(date)), null)
-            ?: preferences.getString(KEY_DEFAULT_PATTERN, ShiftPattern.ONE.id)
-        return ShiftPattern.fromId(id)
-    }
+    /** The global default applies only when a date has no saved assignment. */
+    fun getGlobalPattern(): ShiftPattern =
+        ShiftPattern.fromId(preferences.getString(KEY_DEFAULT_PATTERN, ShiftPattern.ONE.id))
+
+    fun getPattern(date: LocalDate): ShiftPattern =
+        ShiftPattern.fromId(preferences.getString(dateKey(date), null) ?: getGlobalPattern().id)
 
     fun getMonthDefault(month: YearMonth): ShiftPattern =
         ShiftPattern.fromId(preferences.getString(monthKey(month), null)
@@ -42,16 +42,28 @@ class PatternAssignmentStore(context: Context) {
     }
 
     /**
-     * Change the base pattern for every date, regardless of month.
-     * Old date/month exceptions are cleared, but shift schedules in both
-     * ShiftScheduleStore files are deliberately left untouched.
+     * Change the default used by dates that have never been assigned.
+     * Existing date assignments are immutable during this operation.
+     * Legacy month defaults are materialized into per-date assignments first,
+     * so schedules created with the former monthly feature keep their pattern.
      */
     fun setGlobalPattern(pattern: ShiftPattern) {
-        val editor = preferences.edit().putString(KEY_DEFAULT_PATTERN, pattern.id)
-        preferences.all.keys
-            .filter { it.startsWith("date_") || it.startsWith("month_") }
-            .forEach(editor::remove)
-        check(editor.commit()) { "Gagal menerapkan pola ke seluruh tanggal." }
+        val editor = preferences.edit()
+        preferences.all.forEach { (key, value) ->
+            if (!key.startsWith("month_")) return@forEach
+            val month = runCatching { YearMonth.parse(key.removePrefix("month_")) }.getOrNull()
+                ?: return@forEach
+            val monthPattern = ShiftPattern.fromId(value as? String)
+            for (day in 1..month.lengthOfMonth()) {
+                val date = month.atDay(day)
+                if (!preferences.contains(dateKey(date))) {
+                    editor.putString(dateKey(date), monthPattern.id)
+                }
+            }
+            editor.remove(key)
+        }
+        editor.putString(KEY_DEFAULT_PATTERN, pattern.id)
+        check(editor.commit()) { "Gagal menyimpan pola aktif." }
     }
 
     fun setRange(start: LocalDate, end: LocalDate, pattern: ShiftPattern) {
