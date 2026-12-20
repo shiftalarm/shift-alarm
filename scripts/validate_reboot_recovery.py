@@ -73,6 +73,7 @@ checks = {
     "wallpaper tile supports two-line text": "maxLines = 2" in main_source, 
     "alarm status checks full-screen permission and notification channel": "fullScreenAlarmReady()" in main_source and "channel.importance < android.app.NotificationManager.IMPORTANCE_HIGH" in main_source,
     "calendar reads pattern assigned to each date": "patternAssignments.getPattern(date)" in main_source,
+    "calendar displays only the selected month's pattern": "calendarPatternStore.getShift(date)" in main_source and "datePattern == calendarPattern" in main_source,
     "calendar displays date and shift code without pattern label": 'text = if (code == null) "$day" else "$day\\n$code"' in main_source and "Pola 1" not in main_source.split("private fun renderCalendar()", 1)[1].split("private fun ", 1)[0],
     "monthly summary combines patterns and groups by shift code": "activeScheduleEntries()" in main_source and "schedules.groupingBy { it.code }.eachCount()" in main_source,
     "boot restores schedules according to date assignments": "assignments.getPattern(date) != pattern" in boot_source,
