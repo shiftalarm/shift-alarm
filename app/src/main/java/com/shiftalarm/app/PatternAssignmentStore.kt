@@ -47,44 +47,26 @@ class PatternAssignmentStore(context: Context) {
      * Legacy month defaults are materialized into per-date assignments first,
      * so schedules created with the former monthly feature keep their pattern.
      */
-    /** Preserve assignments created by the retired month-specific setting. */
+    /**
+     * Retire old month-wide defaults without converting every day into a
+     * permanent date override. Only dates that actually contain a saved shift
+     * are assigned by migrateLegacyData(); all other dates follow the current
+     * global active pattern.
+     */
     fun migrateLegacyMonthDefaults() {
+        val legacyKeys = preferences.all.keys.filter { it.startsWith("month_") }
+        if (legacyKeys.isEmpty()) return
         val editor = preferences.edit()
-        var changed = false
-        preferences.all.forEach { (key, value) ->
-            if (!key.startsWith("month_")) return@forEach
-            val month = runCatching { YearMonth.parse(key.removePrefix("month_")) }.getOrNull()
-                ?: return@forEach
-            val monthPattern = ShiftPattern.fromId(value as? String)
-            for (day in 1..month.lengthOfMonth()) {
-                val date = month.atDay(day)
-                if (!preferences.contains(dateKey(date))) {
-                    editor.putString(dateKey(date), monthPattern.id)
-                    changed = true
-                }
-            }
-            editor.remove(key)
-            changed = true
-        }
-        if (changed) check(editor.commit()) { "Gagal memigrasikan pengaturan pola bulanan lama." }
+        legacyKeys.forEach(editor::remove)
+        check(editor.commit()) { "Gagal menghapus pengaturan pola bulanan lama." }
     }
 
     fun setGlobalPattern(pattern: ShiftPattern) {
-        val editor = preferences.edit()
-        preferences.all.forEach { (key, value) ->
-            if (!key.startsWith("month_")) return@forEach
-            val month = runCatching { YearMonth.parse(key.removePrefix("month_")) }.getOrNull()
-                ?: return@forEach
-            val monthPattern = ShiftPattern.fromId(value as? String)
-            for (day in 1..month.lengthOfMonth()) {
-                val date = month.atDay(day)
-                if (!preferences.contains(dateKey(date))) {
-                    editor.putString(dateKey(date), monthPattern.id)
-                }
-            }
-            editor.remove(key)
-        }
-        editor.putString(KEY_DEFAULT_PATTERN, pattern.id)
+        // Changing the global default must not manufacture date assignments
+        // from obsolete month-wide defaults. Explicit date assignments remain
+        // untouched; unassigned dates immediately follow the new global value.
+        val editor = preferences.edit().putString(KEY_DEFAULT_PATTERN, pattern.id)
+        preferences.all.keys.filter { it.startsWith("month_") }.forEach(editor::remove)
         check(editor.commit()) { "Gagal menyimpan pola aktif." }
     }
 
