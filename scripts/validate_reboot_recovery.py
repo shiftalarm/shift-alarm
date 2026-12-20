@@ -64,7 +64,7 @@ checks = {
     "individual date pattern assignment is implemented": "fun setDate(date: LocalDate" in assignment_source and "fun getDateOverrides(month: YearMonth)" in assignment_source and "fun getPattern(date: LocalDate)" in assignment_source,
     "monthly default preserves date overrides": "fun setMonthDefault(" in assignment_source and "preferences.getString(dateKey(date), null)" in assignment_source,
     "global pattern change updates the base pattern and clears date/month overrides": "fun setGlobalPattern(pattern: ShiftPattern)" in assignment_source and 'putString(KEY_DEFAULT_PATTERN, pattern.id)' in assignment_source and 'it.startsWith("date_") || it.startsWith("month_")' in assignment_source,
-    "global pattern change does not delete shift schedules": "removeShift(" not in assignment_source and "remove(" in assignment_source,
+    "global pattern change does not delete shift schedules": "removeShift(" not in assignment_source and "shift_schedule" not in assignment_source,
     "pattern settings remain in Profile": '"POLA JADWAL DINAS"' in main_source,
     "profile offers an all-dates pattern selector": "globalPatternSpinner" in main_source and "patternAssignments.setGlobalPattern(chosenPattern)" in main_source and "TERAPKAN KE SEMUA TANGGAL" in main_source,
     "global pattern change refreshes alarms for all assigned schedules": "patternAssignments.setGlobalPattern(chosenPattern)" in main_source and "rescheduleFutureShifts()" in main_source,
