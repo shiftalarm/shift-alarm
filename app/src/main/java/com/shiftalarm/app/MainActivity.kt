@@ -101,6 +101,7 @@ class MainActivity : Activity() {
         val patternPrefs = getSharedPreferences("shift_alarm_pattern", MODE_PRIVATE)
         activePattern = ShiftPattern.fromId(patternPrefs.getString("active_pattern", ShiftPattern.ONE.id))
         patternAssignments = PatternAssignmentStore(this)
+        patternAssignments.migrateLegacyMonthDefaults()
         patternAssignments.migrateLegacyData(
             ShiftScheduleStore(this, ShiftPattern.ONE).getAllShifts(),
             ShiftScheduleStore(this, ShiftPattern.TWO).getAllShifts(),
