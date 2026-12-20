@@ -41,6 +41,19 @@ class PatternAssignmentStore(context: Context) {
         check(preferences.edit().putString(monthKey(month), pattern.id).commit())
     }
 
+    /**
+     * Change the base pattern for every date, regardless of month.
+     * Old date/month exceptions are cleared, but shift schedules in both
+     * ShiftScheduleStore files are deliberately left untouched.
+     */
+    fun setGlobalPattern(pattern: ShiftPattern) {
+        val editor = preferences.edit().putString(KEY_DEFAULT_PATTERN, pattern.id)
+        preferences.all.keys
+            .filter { it.startsWith("date_") || it.startsWith("month_") }
+            .forEach(editor::remove)
+        check(editor.commit()) { "Gagal menerapkan pola ke seluruh tanggal." }
+    }
+
     fun setRange(start: LocalDate, end: LocalDate, pattern: ShiftPattern) {
         require(!start.isAfter(end)) { "Tanggal awal tidak boleh melewati tanggal akhir." }
         require(YearMonth.from(start) == YearMonth.from(end)) { "Rentang harus berada dalam satu bulan." }
