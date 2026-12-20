@@ -691,14 +691,6 @@ class MainActivity : Activity() {
                 width = 0; height = dp(32); columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             })
         }
-        // The calendar is a view of the pattern selected for this month.
-        // Other-pattern schedules remain stored and are still included in the monthly summary.
-        val calendarPattern = if (editingPatternMonth == displayedMonth) {
-            editingPattern ?: patternAssignments.getMonthDefault(displayedMonth)
-        } else {
-            patternAssignments.getMonthDefault(displayedMonth)
-        }
-        val calendarPatternStore = ShiftScheduleStore(this, calendarPattern)
         val firstDayOffset = displayedMonth.atDay(1).dayOfWeek.value - 1
         repeat(firstDayOffset) {
             calendarGrid.addView(View(this), GridLayout.LayoutParams().apply {
@@ -708,11 +700,7 @@ class MainActivity : Activity() {
         for (day in 1..displayedMonth.lengthOfMonth()) {
             val date = displayedMonth.atDay(day)
             val datePattern = patternAssignments.getPattern(date)
-            val code = if (datePattern == calendarPattern) {
-                calendarPatternStore.getShift(date)
-            } else {
-                null
-            }
+            val code = ShiftScheduleStore(this, datePattern).getShift(date)
             val isSelected = date == selectedDate
             val isToday = date == LocalDate.now()
             val cell = TextView(this).apply {
