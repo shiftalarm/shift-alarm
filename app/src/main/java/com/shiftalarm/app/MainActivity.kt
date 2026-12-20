@@ -807,6 +807,7 @@ class MainActivity : Activity() {
         }
         assignedScheduler.cancelShift(selectedDate, oldCode)
         assignedStore.removeShift(selectedDate)
+        patternAssignments.removeDate(selectedDate)
         invalidateScheduleCache()
         assignedPreferences.clearAlarmTime(selectedDate)
         Toast.makeText(this, tr("Jadwal berhasil dihapus.", "Schedule deleted."), Toast.LENGTH_SHORT).show()
