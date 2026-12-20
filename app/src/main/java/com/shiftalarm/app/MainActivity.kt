@@ -547,33 +547,27 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(42), dp(38)))
         patternCard.addView(patternMonthRow)
         addSpaceTo(patternCard, 8)
-        patternCard.addView(label(tr("Pilih pola aktif untuk mengatur shift pada tanggal di kalender.", "Choose the active pattern for editing calendar dates."), 11f, secondaryText, false))
+        patternCard.addView(label(tr("Pola utama berlaku untuk seluruh tanggal: bulan lalu, berjalan, dan mendatang.", "The main pattern applies to all dates: past, current, and future months."), 11f, secondaryText, false))
         addSpaceTo(patternCard, 6)
-        val monthPatternSpinner = createPatternSpinner(
-            editingPattern?.takeIf { editingPatternMonth == patternMonth }
-                ?: patternAssignments.getMonthDefault(patternMonth)
-        )
-        patternCard.addView(monthPatternSpinner, LinearLayout.LayoutParams(-1, dp(44)))
+        val globalPatternSpinner = createPatternSpinner(patternAssignments.getMonthDefault(patternMonth))
+        patternCard.addView(globalPatternSpinner, LinearLayout.LayoutParams(-1, dp(44)))
         addSpaceTo(patternCard, 8)
-        patternCard.addView(actionButton(tr("GUNAKAN POLA INI", "USE THIS PATTERN"), accent) {
-            val chosenPattern = ShiftPattern.values()[monthPatternSpinner.selectedItemPosition]
-            patternAssignments.setMonthDefault(patternMonth, chosenPattern)
-            editingPattern = chosenPattern
-            editingPatternMonth = patternMonth
-            if (YearMonth.from(selectedDate) != patternMonth) {
-                selectedDate = patternMonth.atDay(1)
-                displayedMonth = patternMonth
-            }
+        patternCard.addView(actionButton(tr("TERAPKAN KE SEMUA TANGGAL", "APPLY TO ALL DATES"), accent) {
+            val chosenPattern = ShiftPattern.values()[globalPatternSpinner.selectedItemPosition]
+            patternAssignments.setGlobalPattern(chosenPattern)
+            editingPattern = null
+            editingPatternMonth = null
             invalidateScheduleCache()
             refreshPatternContext(selectedDate)
+            if (scheduler.canScheduleExactAlarms()) rescheduleFutureShifts()
             Toast.makeText(this, tr(
-                "${chosenPattern.title} aktif untuk pengeditan. Pilih tanggal di kalender, atur shift, lalu simpan.",
-                "${chosenPattern.title} is active for editing. Choose a calendar date, set its shift, and save."
+                "${chosenPattern.title} diterapkan ke seluruh tanggal. Data jadwal dan jam shift tetap tersimpan. Anda dapat mengatur campuran pola lagi melalui kalender.",
+                "${chosenPattern.title} applied to every date. Saved shifts and times are preserved. You can assign mixed patterns again in the calendar."
             ), Toast.LENGTH_LONG).show()
             renderDashboard()
         })
         addSpaceTo(patternCard, 7)
-        patternCard.addView(label(tr("Untuk mengganti pola pada tanggal tertentu, pilih Pola 1 atau 2 di sini, lalu simpan shift pada tanggal itu. Pola tanggal lain tetap.", "To switch a specific date, choose Pattern 1 or 2 here, then save that date's shift. Other dates stay unchanged."), 10f, secondaryText, false))
+        patternCard.addView(label(tr("Setelah pola utama diterapkan, Anda tetap dapat memilih tanggal tertentu dan menyimpan shift dari pola lain. Tanggal lain tidak berubah.", "After applying the main pattern, you can still select individual dates and save a shift from the other pattern. Other dates remain unchanged."), 10f, secondaryText, false))
         content.addView(patternCard)
 
         val version = label("VERSI APK  •  Shift Alarm v${BuildConfig.VERSION_NAME}", 9f, secondaryText, true).apply { gravity = Gravity.CENTER }
